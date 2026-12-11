@@ -14,13 +14,14 @@ use Drupal\deploy_steps\EnvTrait;
 /**
  * Imports migrations on every deploy by redispatching `migrate:import`.
  *
- * Demonstrates two things. The bulk-work pattern: `migrate:import` builds a
- * Drupal batch that Drush processes across restarting `batch:process`
- * subprocesses, so a large import stays within memory bounds. And reading
- * deploy-time configuration from environment variables, the way a deploy
- * pipeline passes settings into PHP - `DRUPAL_MIGRATION_SKIP=1` skips the step,
- * while `DRUPAL_MIGRATION_IMPORT_LIMIT` and `DRUPAL_MIGRATION_UPDATE` shape the
- * `migrate:import` options.
+ * Demonstrates the bulk-work pattern. `migrate:import` builds a Drupal batch
+ * that Drush processes across restarting `batch:process` subprocesses, so a
+ * large import stays within memory bounds.
+ *
+ * Also demonstrates deploy-time configuration read from the environment
+ * variables a deploy pipeline exports. `DRUPAL_MIGRATION_SKIP=1` skips the
+ * step, and `DRUPAL_MIGRATION_IMPORT_LIMIT` and `DRUPAL_MIGRATION_UPDATE` shape
+ * the `migrate:import` options.
  */
 #[DeployStep(
   id: 'import_migrations',

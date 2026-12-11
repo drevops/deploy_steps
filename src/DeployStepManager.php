@@ -13,9 +13,9 @@ use Drupal\deploy_steps\Attribute\DeployStep;
  * Plugin manager for deploy step plugins.
  *
  * Discovers DeployStep plugins from `Plugin/DeployStep/` in every enabled
- * module. Because discovery is keyed on the live enabled-module list, any
- * enabled module can contribute steps without registering its own Drush hook -
- * only deploy_steps needs to be wired into Drush.
+ * module. Discovery is keyed on the live enabled-module list, so a module
+ * contributes steps without registering its own Drush hook. Only deploy_steps
+ * is wired into Drush.
  */
 class DeployStepManager extends DefaultPluginManager {
 

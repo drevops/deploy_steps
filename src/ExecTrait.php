@@ -18,8 +18,8 @@ trait ExecTrait {
   /**
    * Runs an external command in its own process.
    *
-   * Output is streamed to the deploy log and a non-zero exit throws - aborting
-   * the deploy - mirroring DrushTrait::drush()'s contract.
+   * Output streams to the deploy log, and a non-zero exit throws and aborts the
+   * deploy, as with DrushTrait::drush().
    *
    * @param string $command
    *   The command (program) to run, e.g. '/path/to/post-deploy.sh'.

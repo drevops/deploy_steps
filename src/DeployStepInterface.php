@@ -32,10 +32,9 @@ interface DeployStepInterface extends PluginInspectionInterface {
   /**
    * Returns the reason to skip this step, or NULL to run it.
    *
-   * This is where a step expresses its conditions - typically the environment,
-   * a feature flag, or the presence of data. Returning a reason (rather than a
-   * bare boolean) means every skip is explicit and explained in the deploy log
-   * instead of silently vanishing.
+   * A step states its conditions here, typically the environment, a feature
+   * flag or the presence of data. The return value is a reason, not a boolean,
+   * so every skip is explained in the deploy log.
    *
    * @return string|null
    *   NULL to run the step, or a short human-readable reason to skip it (logged
@@ -46,8 +45,8 @@ interface DeployStepInterface extends PluginInspectionInterface {
   /**
    * Runs the step.
    *
-   * Must be idempotent - it runs on every deploy. Throw to abort the deploy
-   * loudly rather than continue silently.
+   * Must be idempotent, because it runs on every deploy. An exception aborts
+   * the deploy.
    */
   public function run(): void;
 
