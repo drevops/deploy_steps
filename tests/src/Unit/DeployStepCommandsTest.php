@@ -69,6 +69,13 @@ class DeployStepCommandsTest extends UnitTestCase {
   /**
    * Tests the hooks through the annotated-command processor Drush 12-13 use.
    *
+   * @param \Closure $command
+   *   The `deploy:hook` command callback.
+   * @param string[] $expected_phases
+   *   The phases expected to run, in order.
+   * @param class-string<\Throwable>|null $expected_exception
+   *   The exception the command is expected to throw, or NULL.
+   *
    * @dataProvider dataProviderHooksInCommandProcessor
    */
   #[DataProvider('dataProviderHooksInCommandProcessor')]
@@ -79,25 +86,19 @@ class DeployStepCommandsTest extends UnitTestCase {
       $phases[] = $phase;
     });
 
-    $input = new ArrayInput([]);
-    $output = new BufferedOutput();
-
-    // The processor restores the hook object's previous input and output after
-    // each hook, so they must be set.
     $commands = new DeployStepCommands($runner);
-    $commands->setInput($input);
-    $commands->setOutput($output);
 
     $hook_manager = new HookManager();
-    $hook_manager->add([$commands, 'runPreDeploySteps'], HookManager::PRE_COMMAND_HOOK, 'deploy:hook');
-    $hook_manager->add([$commands, 'runPostDeploySteps'], HookManager::POST_COMMAND_HOOK, 'deploy:hook');
+    $hook_manager->add($commands->runPreDeploySteps(...), HookManager::PRE_COMMAND_HOOK, 'deploy:hook');
+    $hook_manager->add($commands->runPostDeploySteps(...), HookManager::POST_COMMAND_HOOK, 'deploy:hook');
 
     $processor = new CommandProcessor($hook_manager);
     // Drush passes command exceptions through instead of converting them to a
     // CommandError result.
     $processor->setPassExceptions(TRUE);
 
-    $command_data = new CommandData(new AnnotationData(), $input, $output);
+    $output = new BufferedOutput();
+    $command_data = new CommandData(new AnnotationData(), new ArrayInput([]), $output);
     $command_data->setFormatterOptions(new FormatterOptions());
 
     if ($expected_exception !== NULL) {
