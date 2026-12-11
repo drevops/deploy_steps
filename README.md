@@ -55,9 +55,9 @@ drush pm:install deploy_steps_example
 
 ## 🔄 How it runs
 
-The module hooks into `drush deploy:hook`, the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it last, after the database updates and the configuration import. Pre-phase steps run before the `deploy:hook` body, and post-phase steps run after it.
+The module hooks into `drush deploy:hook`, the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it last, after the database updates and the configuration import. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook or a `deploy:hook` error skips them.
 
-On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead. Each phase runs once per deploy on every Drush version. Drush 14 differs in 1 way: post-phase steps run only when `deploy:hook` succeeds.
+On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead. Both phases behave the same on every Drush version, and each runs once per deploy.
 
 The steps run only when your deploy pipeline calls `drush deploy:hook`, usually through `drush deploy`. To use this module, call `drush deploy` or `drush deploy:hook` in your deploy process.
 
