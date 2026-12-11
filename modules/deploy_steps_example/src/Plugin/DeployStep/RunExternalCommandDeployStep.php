@@ -15,12 +15,13 @@ use Drupal\deploy_steps\ExecTrait;
 /**
  * Runs an external command on every deploy.
  *
- * Demonstrates two capability traits at once: EnvironmentTrait to gate the step
- * by environment, and ExecTrait to call something outside Drupal and Drush. The
- * step skips on the local environment, and when the command (read from
- * $settings['deploy_steps_example_command']) is unset or missing - so enabling
+ * Demonstrates 2 capability traits: EnvironmentTrait gates the step by
+ * environment, and ExecTrait calls a program outside Drupal and Drush.
+ *
+ * The step skips on the local environment, and when the command in
+ * $settings['deploy_steps_example_command'] is unset or missing, so enabling
  * the module never breaks a deploy on its own. ExecTrait::exec() runs the
- * command through Symfony's Process, streaming output and throwing on a
+ * command through Symfony's Process, streams its output and throws on a
  * non-zero exit to abort the deploy.
  */
 #[DeployStep(

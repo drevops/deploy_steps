@@ -8,10 +8,6 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Runs deploy step plugins.
- *
- * The Drush command hooks on `deploy:hook` call this with a single phase each
- * (pre, then post), so the same skip and logging behaviour applies to every
- * step on every deploy.
  */
 class DeployStepRunner {
 
@@ -44,7 +40,7 @@ class DeployStepRunner {
   }
 
   /**
-   * Runs all open deploy steps for a phase, in weight order.
+   * Runs the deploy steps of a phase that do not skip, in weight order.
    *
    * @param string $phase
    *   The phase to run.

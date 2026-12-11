@@ -12,7 +12,7 @@ use Drupal\deploy_steps_example\Plugin\DeployStep\ImportMigrationsDeployStep;
 /**
  * Tests the ImportMigrationsDeployStep example deploy step.
  *
- * Two patterns to copy: mock drush() to assert the redispatched command without
+ * 2 patterns to copy: mock drush() to assert the redispatched command without
  * running real Drush, and drive a step's behaviour from environment variables
  * with putenv() (the way a deploy pipeline configures it).
  *

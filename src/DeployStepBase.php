@@ -15,17 +15,19 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Base class for deploy step plugins.
  *
- * Provides what every step needs: the weight/phase/label accessors from the
- * plugin definition, a default ::skip() that always runs, and the common Drupal
- * services injected on every step - the module handler, state, entity type
- * manager, and config factory - so most steps need no create() of their own. A
- * step needing another service overrides ::create() and calls parent::create().
+ * Reads the weight, phase and label from the plugin definition, and the
+ * default ::skip() always runs the step. ::create() injects the module handler,
+ * state, entity type manager and config factory, so most steps need no
+ * ::create() of their own. A step that needs another service overrides
+ * ::create() and calls parent::create().
+ *
  * Specialized capabilities are opt-in traits a step composes with `use`:
- * \Drupal\deploy_steps\EnvironmentTrait for environment-conditional skips,
- * \Drupal\deploy_steps\EnvTrait for reading environment variables,
- * \Drupal\deploy_steps\DrushTrait for redispatching a Drush sub-command, and
- * \Drupal\deploy_steps\ExecTrait for running an external command. Subclasses
- * implement ::run() and, when conditional, override ::skip().
+ * - \Drupal\deploy_steps\EnvironmentTrait for environment-conditional skips.
+ * - \Drupal\deploy_steps\EnvTrait for reading environment variables.
+ * - \Drupal\deploy_steps\DrushTrait for redispatching a Drush sub-command.
+ * - \Drupal\deploy_steps\ExecTrait for running an external command.
+ *
+ * Subclasses implement ::run() and override ::skip() when conditional.
  */
 abstract class DeployStepBase extends PluginBase implements DeployStepInterface, ContainerFactoryPluginInterface {
 

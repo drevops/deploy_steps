@@ -28,42 +28,42 @@
 
 Runs repeatable, run-on-every-deploy logic as discoverable **deploy step** plugins.
 
-## Why this module exists
+## 💡 Why this module exists
 
-Drupal and Drush run-once hooks (`hook_update_N()`, `hook_post_update_NAME()`, `hook_deploy_NAME()`) are recorded as completed and never run again - they cannot express "run on every deploy". This module provides that missing layer: the repeatable counterpart to run-once `hook_deploy_NAME()`.
+Drupal and Drush record their run-once hooks (`hook_update_N()`, `hook_post_update_NAME()`, `hook_deploy_NAME()`) as completed and never run them again. They can't express "run on every deploy". This module adds that layer: the repeatable counterpart to run-once `hook_deploy_NAME()`.
 
-It owns the single pair of Drush hooks that run before and after `deploy:hook`, and on every deploy it **discovers** every `DeployStep` plugin from every enabled module, groups them by phase, orders each phase by weight, checks each plugin's skip reason, and runs the rest. Any enabled module contributes steps just by declaring a plugin - no Drush wiring of its own - which is what makes the mechanism reusable.
+The module owns the single pair of Drush hooks that run before and after `deploy:hook`. On every deploy, it **discovers** every `DeployStep` plugin from every enabled module and groups the plugins by phase. It orders each phase by weight, checks each plugin's skip reason and runs the rest. Any enabled module contributes steps by declaring a plugin, with no Drush wiring of its own.
 
-## Requirements
+## 📋 Requirements
 
 - Drupal `^10.3 || ^11 || ^12`
 - PHP `8.3+`
-- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14` - the module's entire integration is a pair of Drush command hooks
+- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14`, because the module runs its steps from the `deploy:hook` command
 
-## Installation
+## 📦 Installation
 
 ```bash
 composer require drupal/deploy_steps
 drush pm:install deploy_steps
 ```
 
-To enable the bundled example steps (see below):
+To enable the bundled example steps from the `deploy_steps_example` submodule:
 
 ```bash
 drush pm:install deploy_steps_example
 ```
 
-## How it runs
+## 🔄 How it runs
 
-The module hooks `drush deploy:hook` - the command a deploy pipeline runs in every environment to apply pending database updates and configuration. Pre-phase steps run before the `deploy:hook` body, post-phase steps after it.
+The module hooks into `drush deploy:hook`, the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it last, after the database updates and the configuration import. Pre-phase steps run before the `deploy:hook` body, and post-phase steps run after it.
 
-On Drush 12 and 13 those are `pre-command` / `post-command` command hooks. Drush 14 rewrote `deploy:hook` as a Symfony Console command, which command hooks don't reach, so there the module listens for the command's Console events instead. Each phase still runs once per deploy. The one difference: on Drush 14, post-phase steps run only when `deploy:hook` succeeds.
+On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead. Each phase runs once per deploy on every Drush version. Drush 14 differs in 1 way: post-phase steps run only when `deploy:hook` succeeds.
 
-If a site's deploy pipeline does **not** call `drush deploy:hook`, the steps do not fire. Wire `drush deploy:hook` (typically via `drush deploy`) into your deploy process to use this module.
+The steps run only when your deploy pipeline calls `drush deploy:hook`, usually through `drush deploy`. To use this module, call `drush deploy` or `drush deploy:hook` in your deploy process.
 
-## Adding a deploy step
+## 🧱 Add a deploy step
 
-Create a plugin in any enabled module's `src/Plugin/DeployStep/` namespace:
+Create a plugin class in the `src/Plugin/DeployStep/` directory of any enabled module:
 
 ```php
 namespace Drupal\my_module\Plugin\DeployStep;
@@ -97,33 +97,39 @@ final class RebuildSearchIndex extends DeployStepBase {
 }
 ```
 
-- **`weight`** sets the run order within the phase (lower runs first).
-- **`phase`** chooses when the step runs: `PHASE_PRE` (before the `deploy:hook` body) or `PHASE_POST` (after it, the default).
-- **`skip()`** decides whether the step runs. Returning a *reason* instead of a bare boolean means every skip is explicit and explained in the deploy log. The `environment()` helper from `EnvironmentTrait` (composed with `use`) covers the common case - compare it to your environment marker, e.g. `=== 'prod'`.
-- **`run()`** is the step. It must be idempotent; throw to abort the deploy.
-- Common services are injected on every step - use `$this->moduleHandler`, `$this->state`, `$this->entityTypeManager`, and `$this->configFactory` directly, no boilerplate. For any other service, override `create()`, call `parent::create()`, and assign it.
+- **`weight`** sets the run order within the phase. Lower weights run first.
+- **`phase`** sets when the step runs: `PHASE_PRE` before the `deploy:hook` body, or `PHASE_POST` after it. `PHASE_POST` is the default.
+- **`skip()`** returns `NULL` to run the step, or a *reason* to skip it. The deploy log shows the reason, so every skip is explained. [The environment convention](#the-environment-convention) covers the common case of skipping by environment.
+- **`run()`** is the step. It must be idempotent. Throw an exception to stop the deploy.
+- Every step gets the common services injected: `$this->moduleHandler`, `$this->state`, `$this->entityTypeManager` and `$this->configFactory`. For any other service, override `create()`, call `parent::create()` and assign the service to a property.
 
-A single module can declare as many steps as it needs - each is its own plugin with its own ID.
+A module can declare any number of steps. Each step is its own plugin with its own ID.
 
 ### Long-running and memory-bound work
 
-`DrushTrait` provides a `drush()` helper for heavy work (migrations, source-DB import, bulk reindex); a step composes it with `use`. It runs the given Drush sub-command in its own process - a fresh memory ceiling and bootstrap, output streamed to the deploy log, no timeout, and a non-zero exit throws to abort the deploy. Commands that build a Drupal batch (`migrate:import`, `search-api:index`) are then processed by Drush across subprocesses that restart as memory fills up, the same way a sandboxed `hook_update_N()` is re-entered.
+`DrushTrait` provides a `drush()` helper for heavy work, such as migrations, source-DB import or bulk reindex. Compose it into a step with `use`. `drush()` runs a Drush sub-command in its own process, with a fresh memory ceiling and bootstrap and no timeout. Output streams to the deploy log, and a non-zero exit throws an exception that stops the deploy.
 
-### Running an external command
+When `drush()` runs a command that builds a Drupal batch, such as `migrate:import` or `search-api:index`, Drush processes the batch across subprocesses that restart as memory fills up. Drush re-enters a `hook_update_N()` that uses `$sandbox` the same way.
 
-`ExecTrait` provides an `exec()` helper for shelling out to a non-Drush program; a step composes it with `use`. It runs the command through Symfony's `Process` - streaming output to the deploy log, and throwing on a non-zero exit to abort the deploy. The signature is `exec(string $command, array $arguments = [], array $inputs = [], array $env = [], int $timeout = 60, int $idle_timeout = 30)`; pass `0` for either timeout to disable it on long-running work.
+### Run an external command
+
+`ExecTrait` provides an `exec()` helper for running a non-Drush program. Compose it into a step with `use`. `exec()` runs the command through Symfony's `Process` and streams its output to the deploy log. A non-zero exit throws an exception that stops the deploy.
+
+The signature is `exec(string $command, array $arguments = [], array $inputs = [], array $env = [], int $timeout = 60, int $idle_timeout = 30)`. For long-running work, pass `0` for either timeout to disable it.
 
 ### The environment convention
 
-`environment()` reads `$settings['environment']` (set in `settings.php`); it lives in `EnvironmentTrait`, which a step composes with `use`. Compare it against your environment marker - e.g. `$this->environment() === 'prod'` - to gate a step. The module does not hardcode any project-specific environment names.
+`EnvironmentTrait` provides an `environment()` helper. Compose it into a step with `use`. `environment()` reads the environment marker, `$settings['environment']`, which the site sets in `settings.php`. To gate a step, compare the value to your environment marker, for example `$this->environment() === 'prod'`. The module hardcodes no project-specific environment names.
 
-### Reading environment variables
+### Read environment variables
 
-`EnvTrait` provides an `env($name, $default)` helper for steps configured by environment variables the deploy pipeline exports; a step composes it with `use`. `ImportMigrationsDeployStep` reads `DRUPAL_MIGRATION_*` variables this way to skip itself and shape the import. This is distinct from `environment()` above - that reads the Drupal environment marker from `settings.php`, while `env()` reads a raw shell environment variable.
+`EnvTrait` provides an `env($name, $default)` helper that reads an environment variable your deploy pipeline exports. Compose it into a step with `use`. `ImportMigrationsDeployStep` reads `DRUPAL_MIGRATION_*` variables this way to skip itself and shape the import.
 
-### Testing a deploy step
+`env()` reads a raw shell environment variable. `environment()`, from [the environment convention](#the-environment-convention), reads the Drupal environment marker from `settings.php`.
 
-A step that calls `drush()` or `exec()` can be unit tested without a real Drush or process: mock that one method on the step (declare the step non-`final` so it can be mocked) and assert the command it would run.
+### Test a deploy step
+
+To unit test a step that calls `drush()` or `exec()`, mock that method so no real Drush or process runs. Then assert the command the step would run. Declare the step class without `final`, because PHPUnit can't mock a final class:
 
 ```php
 $step = $this->getMockBuilder(RunExternalCommandDeployStep::class)
@@ -134,35 +140,43 @@ $step->expects($this->once())->method('exec')->with('/path/to/script');
 $step->run();
 ```
 
-The `deploy_steps_example` submodule ships a unit test for each of its steps - `ImportMigrationsDeployStepTest`, `ReindexSearchApiDeployStepTest`, and `RunExternalCommandDeployStepTest` - as patterns to copy.
+The `deploy_steps_example` submodule ships a unit test to copy for each of its steps: `ImportMigrationsDeployStepTest`, `ReindexSearchApiDeployStepTest` and `RunExternalCommandDeployStepTest`.
 
-## Example submodule
+## 🧩 Example submodule
 
-The optional `deploy_steps_example` submodule demonstrates the patterns - enable it to study, then model your own steps and their unit tests on its three steps. Each step skips itself when its prerequisite is missing, so enabling the module never breaks a deploy on its own:
+The optional `deploy_steps_example` submodule demonstrates these patterns in 3 steps. Model your own steps and their unit tests on them. Each step skips itself when its prerequisite is missing, so enabling the submodule never breaks a deploy on its own:
 
-- `ImportMigrationsDeployStep` redispatches `migrate:import`, shaped by `DRUPAL_MIGRATION_*` environment variables the deploy pipeline exports (skipped via `DRUPAL_MIGRATION_SKIP=1`, or when the `migrate_tools` module is absent).
-- `ReindexSearchApiDeployStep` redispatches `search-api:index` (skipped unless the `search_api` module is enabled).
-- `RunExternalCommandDeployStep` runs an external program via `ExecTrait`, and gates itself on the environment via `EnvironmentTrait` (skipped on the `local` environment, or when `$settings['deploy_steps_example_command']` is unset or missing).
+- `ImportMigrationsDeployStep` runs `migrate:import` through `drush()`, shaped by the environment variables in the following table. It skips when the `migrate_tools` module isn't enabled.
+- `ReindexSearchApiDeployStep` runs `search-api:index` through `drush()`. It skips unless the `search_api` module is enabled.
+- `RunExternalCommandDeployStep` runs an external program through `ExecTrait` and gates itself on the environment through `EnvironmentTrait`. It skips on the `local` environment, and when `$settings['deploy_steps_example_command']` is unset or names a missing file.
 
-`ImportMigrationsDeployStep` and `ReindexSearchApiDeployStep` show the bulk-work pattern - each redispatched command builds a Drupal batch that Drush processes across restarting subprocesses (see [Long-running and memory-bound work](#long-running-and-memory-bound-work) above). `ReindexSearchApiDeployStep` uses `search_api`, listed under `suggest`. `ImportMigrationsDeployStep` uses `migrate_tools`, which needs `migrate_plus` to enable:
+`ImportMigrationsDeployStep` always passes `--all` to `migrate:import`. Your deploy pipeline shapes the rest with these variables:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `DRUPAL_MIGRATION_SKIP` | `0` | `1` skips the step |
+| `DRUPAL_MIGRATION_IMPORT_LIMIT` | `50` | Sets `--limit`. `0` imports every item |
+| `DRUPAL_MIGRATION_UPDATE` | `0` | `1` adds `--update` |
+
+`ImportMigrationsDeployStep` and `ReindexSearchApiDeployStep` show the bulk-work pattern from [Long-running and memory-bound work](#long-running-and-memory-bound-work). `ReindexSearchApiDeployStep` needs `search_api`, which this module's `composer.json` suggests. `ImportMigrationsDeployStep` needs `migrate_tools`, which needs `migrate_plus` to enable:
 
 ```bash
 composer require drupal/search_api
 composer require drupal/migrate_tools drupal/migrate_plus
 ```
 
-`RunExternalCommandDeployStep` shells out to a non-Drush program with `ExecTrait` (preferred over a raw `shell_exec()` because it streams output and throws on a non-zero exit). Point the setting at an executable to enable it:
+`RunExternalCommandDeployStep` uses `ExecTrait` in place of a raw `shell_exec()`, because `ExecTrait` streams output and throws on a non-zero exit. To enable the step, point the `deploy_steps_example_command` setting at an executable:
 
 ```php
 // settings.php
 $settings['deploy_steps_example_command'] = '/path/to/post-deploy.sh';
 ```
 
-## Contributing
+## 🤝 Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site, checking coding standards and running the tests. Maintainers release new versions as [RELEASING.md](RELEASING.md) describes.
 
-## Security
+## 🔒 Security
 
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 

@@ -12,9 +12,9 @@ use Drupal\deploy_steps\DeployStepInterface;
  *
  * A deploy step plugin is a unit of idempotent work that runs on every
  * `drush deploy:hook` - the repeatable counterpart to run-once
- * hook_deploy_NAME(). Place the plugin class in any enabled module's
- * `Plugin/DeployStep/` namespace; the deploy_steps runner discovers it, orders
- * it by weight within its phase, checks its skip reason, and runs it.
+ * hook_deploy_NAME(). The plugin class goes in the `Plugin/DeployStep/`
+ * namespace of any enabled module. The deploy_steps runner discovers it, orders
+ * it by weight within its phase, checks its skip reason and runs it.
  *
  * @code
  * #[DeployStep(

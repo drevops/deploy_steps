@@ -16,14 +16,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Runs deploy step plugins around every `drush deploy:hook`.
  *
  * Run-once hooks (hook_update_N(), hook_post_update_NAME(), hook_deploy_NAME())
- * never run twice, so they cannot express "run on every deploy". This command
- * fills that gap: deploy_steps owns the single pair of pre/post command hooks
- * on `deploy:hook`, and on every deploy the runner discovers every DeployStep
- * plugin from every enabled module, orders each phase by weight, and runs the
- * open ones - pre-phase before the `deploy:hook` body, post-phase after it.
- *
- * The README ("Why this module exists", "How it runs") covers the discovery
- * design and why the anchor is `deploy:hook` rather than `deploy`.
+ * never run twice, so they cannot express "run on every deploy". deploy_steps
+ * owns the single pair of pre/post command hooks on `deploy:hook`. The
+ * pre-phase runs before the `deploy:hook` body and the post-phase after it.
  *
  * These hooks reach `deploy:hook` only while it is an annotated command.
  * Drush 14 implements it as a Symfony Console command, which
@@ -57,7 +52,7 @@ final class DeployStepCommands extends DrushCommands {
   }
 
   /**
-   * Runs PRE-phase plugins before EVERY `drush deploy:hook`.
+   * Runs PRE-phase plugins before every `drush deploy:hook`.
    *
    * @param \Consolidation\AnnotatedCommand\CommandData $command_data
    *   The command data.
@@ -70,7 +65,7 @@ final class DeployStepCommands extends DrushCommands {
   }
 
   /**
-   * Runs POST-phase plugins after EVERY `drush deploy:hook`.
+   * Runs POST-phase plugins after every `drush deploy:hook`.
    *
    * @param mixed $result
    *   The result returned by the `deploy:hook` command.
