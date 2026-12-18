@@ -27,19 +27,17 @@
 
 ---
 
-Runs repeatable, run-on-every-deploy logic as discoverable **deploy step** plugins.
+**Deploy Steps** runs repeatable tasks on every Drupal deploy, such as reindexing search or importing migrations. Drupal and Drush record their run-once hooks (`hook_update_N()`, `hook_post_update_NAME()`, `hook_deploy_NAME()`) as completed and never run them again, so they can't express "run on every deploy". Deploy Steps is for site developers who need that layer: any enabled module declares a deploy step plugin, and the module runs it from `drush deploy:hook` on every deploy.
 
-## 💡 Why this module exists
+## ✨ Features
 
-Drupal and Drush record their run-once hooks (`hook_update_N()`, `hook_post_update_NAME()`, `hook_deploy_NAME()`) as completed and never run them again. They can't express "run on every deploy". This module adds that layer: the repeatable counterpart to run-once `hook_deploy_NAME()`.
-
-The module owns the single pair of Drush hooks that run before and after `deploy:hook`. On every deploy, it **discovers** every `DeployStep` plugin from every enabled module and groups the plugins by phase. It orders each phase by weight, checks each plugin's skip reason and runs the rest. Any enabled module contributes steps by declaring a plugin, with no Drush wiring of its own.
-
-## 📋 Requirements
-
-- Drupal `^10.3 || ^11 || ^12`
-- PHP `8.3+`
-- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14`, because the module runs its steps from the `deploy:hook` command
+- **Runs on every deploy** - Each step runs every time `drush deploy:hook` runs, as the repeatable counterpart to run-once `hook_deploy_NAME()`.
+- **Plugin discovery** - Any enabled module adds steps by declaring plugins, with no Drush wiring of its own.
+- **Pre and post phases** - A step runs before the deploy hooks, or after they succeed.
+- **Weighted order** - Steps run in ascending weight within each phase.
+- **Explained skips** - A step returns a reason to skip, and the deploy log shows that reason.
+- **Helpers for heavy work** - Traits run Drush sub-commands and external programs in their own processes and stream their output to the deploy log.
+- **Every Drush version** - Both phases behave the same on Drush 12, 13 and 14. Each phase runs once per deploy.
 
 ## 📦 Installation
 
@@ -48,21 +46,22 @@ composer require drupal/deploy_steps
 drush pm:install deploy_steps
 ```
 
-To enable the bundled example steps from the `deploy_steps_example` submodule:
+## 🚀 Post-installation
 
-```bash
-drush pm:install deploy_steps_example
-```
+1. Call `drush deploy` or `drush deploy:hook` in your deploy pipeline. The steps run only when the pipeline calls `drush deploy:hook`, which `drush deploy` calls last.
+2. Add a deploy step plugin to a module, as [Add a deploy step](#add-a-deploy-step) shows.
 
-## 🔄 How it runs
+Deploy Steps has no settings page and no permissions.
 
-The module hooks into `drush deploy:hook`, the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it last, after the database updates and the configuration import. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook or a `deploy:hook` error skips them.
+### How it runs
 
-On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead. Both phases behave the same on every Drush version, and each runs once per deploy.
+The module owns the single pair of Drush hooks that run before and after `deploy:hook`. On every deploy, it discovers every `DeployStep` plugin from every enabled module and groups the plugins by phase. It orders each phase by weight, checks each plugin's skip reason and runs the rest.
 
-The steps run only when your deploy pipeline calls `drush deploy:hook`, usually through `drush deploy`. To use this module, call `drush deploy` or `drush deploy:hook` in your deploy process.
+`deploy:hook` is the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it last, after the database updates and the configuration import. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook or a `deploy:hook` error skips them.
 
-## 🧱 Add a deploy step
+On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead.
+
+### Add a deploy step
 
 Create a plugin class in the `src/Plugin/DeployStep/` directory of any enabled module:
 
@@ -106,29 +105,29 @@ final class RebuildSearchIndex extends DeployStepBase {
 
 A module can declare any number of steps. Each step is its own plugin with its own ID.
 
-### Long-running and memory-bound work
+#### Long-running and memory-bound work
 
 `DrushTrait` provides a `drush()` helper for heavy work, such as migrations, source-DB import or bulk reindex. Compose it into a step with `use`. `drush()` runs a Drush sub-command in its own process, with a fresh memory ceiling and bootstrap and no timeout. Output streams to the deploy log, and a non-zero exit throws an exception that stops the deploy.
 
 When `drush()` runs a command that builds a Drupal batch, such as `migrate:import` or `search-api:index`, Drush processes the batch across subprocesses that restart as memory fills up. Drush re-enters a `hook_update_N()` that uses `$sandbox` the same way.
 
-### Run an external command
+#### Run an external command
 
 `ExecTrait` provides an `exec()` helper for running a non-Drush program. Compose it into a step with `use`. `exec()` runs the command through Symfony's `Process` and streams its output to the deploy log. A non-zero exit throws an exception that stops the deploy.
 
 The signature is `exec(string $command, array $arguments = [], array $inputs = [], array $env = [], int $timeout = 60, int $idle_timeout = 30)`. For long-running work, pass `0` for either timeout to disable it.
 
-### The environment convention
+#### The environment convention
 
 `EnvironmentTrait` provides an `environment()` helper. Compose it into a step with `use`. `environment()` reads the environment marker, `$settings['environment']`, which the site sets in `settings.php`. To gate a step, compare the value to your environment marker, for example `$this->environment() === 'prod'`. The module hardcodes no project-specific environment names.
 
-### Read environment variables
+#### Read environment variables
 
 `EnvTrait` provides an `env($name, $default)` helper that reads an environment variable your deploy pipeline exports. Compose it into a step with `use`. `ImportMigrationsDeployStep` reads `DRUPAL_MIGRATION_*` variables this way to skip itself and shape the import.
 
 `env()` reads a raw shell environment variable. `environment()`, from [the environment convention](#the-environment-convention), reads the Drupal environment marker from `settings.php`.
 
-### Test a deploy step
+#### Test a deploy step
 
 To unit test a step that calls `drush()` or `exec()`, mock that method so no real Drush or process runs. Then assert the command the step would run. Declare the step class without `final`, because PHPUnit can't mock a final class:
 
@@ -143,9 +142,36 @@ $step->run();
 
 The `deploy_steps_example` submodule ships a unit test to copy for each of its steps: `ImportMigrationsDeployStepTest`, `ReindexSearchApiDeployStepTest` and `RunExternalCommandDeployStepTest`.
 
+## 📋 Additional requirements
+
+- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14`, because the module runs its steps from the `deploy:hook` command.
+
+## 🧰 Recommended modules
+
+None.
+
+## 🔍 Similar projects
+
+- [Drush Pre Deploy](https://www.drupal.org/project/drush_pre_deploy) - Adds deploy hooks that run once, before the others. Deploy Steps runs its steps on every deploy.
+- [Persistent Update API](https://www.drupal.org/project/persistent_update) - Adds `hook_persistent_update()`, which runs on every `drush updb`. Deploy Steps runs from `deploy:hook`, as weighted plugins that explain each skip.
+
+## 💖 Supporting this project
+
+- [DrevOps on GitHub Sponsors](https://github.com/sponsors/drevops) - Funds the development of Deploy Steps.
+
+## 📚 Community documentation
+
+- [The `deploy_steps_example` submodule](modules/deploy_steps_example) - 3 working deploy steps, each with a unit test to copy.
+
 ## 🧩 Example submodule
 
-The optional `deploy_steps_example` submodule demonstrates these patterns in 3 steps. Model your own steps and their unit tests on them. Each step skips itself when its prerequisite is missing, so enabling the submodule never breaks a deploy on its own:
+The optional `deploy_steps_example` submodule demonstrates these patterns in 3 steps. Model your own steps and their unit tests on them. Each step skips itself when its prerequisite is missing, so enabling the submodule never breaks a deploy on its own. To enable it:
+
+```bash
+drush pm:install deploy_steps_example
+```
+
+The submodule holds these steps:
 
 - `ImportMigrationsDeployStep` runs `migrate:import` through `drush()`, shaped by the environment variables in the following table. It skips when the `migrate_tools` module isn't enabled.
 - `ReindexSearchApiDeployStep` runs `search-api:index` through `drush()`. It skips unless the `search_api` module is enabled.
