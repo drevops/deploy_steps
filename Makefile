@@ -51,8 +51,9 @@ define title
 	@echo -e "\n\033[36m$(1)\033[0m"
 endef
 
-TARGETS := assemble build debug debug-off debug-on delete describe destroy drush help info lint lint-fix login provision reset start stop test tooling xdebug xdebug-off xdebug-on
+TARGETS := assemble build debug debug-off debug-on delete describe destroy drush eject help info lint lint-fix login provision reset start stop test tooling xdebug xdebug-off xdebug-on
 TARGETS += test-unit test-kernel test-functional
+TARGETS += phpstan-baseline
 .PHONY: $(TARGETS)
 
 help:
@@ -62,10 +63,12 @@ help:
 	@echo "assemble                   - Assemble a codebase using project code and all required dependencies."
 	@echo "debug                      - Enable PHP XDebug step-debugging for the development server (aliases: debug-on, xdebug, xdebug-on)."
 	@echo "drush                      - Run Drush command."
+	@echo "eject                      - Copy files of the tooling into the project, to change them there."
 	@echo "info                       - Print a read-only summary of the current environment (alias: describe)."
 	@echo "lint                       - Check coding standards for violations."
 	@echo "lint-fix                   - Fix violations in coding standards."
 	@echo "login                      - Login to a website."
+	@echo "phpstan-baseline           - Generate the PHPStan baseline in phpstan-baseline.neon."
 	@echo "provision                  - Provision application within assembled codebase."
 	@echo "reset                      - Reset project to the default state (aliases: delete, destroy)."
 	@echo "start                      - Start development environment (aliases: debug-off, xdebug-off)."
@@ -78,7 +81,9 @@ help:
 # Every target that runs a tooling command installs the tooling first, except
 # `reset`, which still cleans up when the install fails. Progress goes to
 # stderr, so a captured target output holds only the target's own.
-assemble build debug drush info login provision start stop: tooling
+assemble build debug drush eject info login provision start stop: tooling
+lint: tooling
+phpstan-baseline: tooling
 
 tooling:
 	@./scripts/eddy-tooling >&2
@@ -127,6 +132,9 @@ delete destroy: reset
 drush:
 	$(DRUSH) $(RUN_ARGS)
 
+eject:
+	@$(TOOLING)/eddy-eject $(RUN_ARGS)
+
 login:
 	@$(TOOLING)/eddy-login
 
@@ -143,8 +151,7 @@ lint:
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer && popd >/dev/null || exit 1
 	$(call title,Running CSpell)
-	[ -d node_modules ] || npm ci --ignore-scripts --no-audit --no-fund
-	npm run lint-spell
+	$(TOOLING)/eddy-lint-spell
 
 lint-fix:
 	$(call title,Running Rector)
@@ -154,6 +161,9 @@ lint-fix:
 	$(call title,Running Twig CS Fixer)
 	pushd "build" >/dev/null || exit 1 && vendor/bin/twig-cs-fixer --no-cache --fix && popd >/dev/null || exit 1
 
+phpstan-baseline:
+	$(TOOLING)/eddy-phpstan-baseline
+
 # The test targets that pass their arguments to PHPUnit.
 TEST_TARGETS := test
 TEST_TARGETS += test-unit test-kernel test-functional
@@ -161,10 +171,11 @@ TEST_TARGETS += test-unit test-kernel test-functional
 quote = '$(subst ','\'',$(1))'
 reverse = $(if $(1),$(call reverse,$(wordlist 2,$(words $(1)),$(1))) $(firstword $(1)))
 
-# `make drush` and the test targets pass their arguments to Drush or PHPUnit.
-# Make reads each argument as a goal, or as a variable when it holds `=`.
+# `make drush`, `make eject` and the test targets pass their arguments to
+# Drush, `eddy-eject` or PHPUnit. Make reads each argument as a goal, or as a
+# variable when it holds `=`.
 RUN_ARGS :=
-ifneq (,$(filter $(firstword $(MAKECMDGOALS)),drush $(TEST_TARGETS)))
+ifneq (,$(filter $(firstword $(MAKECMDGOALS)),drush eject $(TEST_TARGETS)))
   RUN_GOALS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
   # MAKEOVERRIDES lists the variables in reverse order. A value that holds a
   # space adds words that name no variable, so the origin check excludes them.
