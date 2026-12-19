@@ -81,6 +81,7 @@ redispatched
 redispatches
 redispatching
 reindex
+reindexing
 renovatebot
 ruleset
 sarif
@@ -100,6 +101,7 @@ twigcs
 twigcsfixer
 uasort
 updatedb
+updb
 vfsstream
 vincentlanglet
 waxc
