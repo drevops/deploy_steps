@@ -22,18 +22,16 @@ jobs:
       && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-26.04
 
-    # A version tag deploys through the 'release' environment, so it waits for
-    # its required reviewers. The default branch and the '.x' branches deploy
-    # through 'canary', which has none. Both environments hold the deploy
-    # secrets and allow only the default branch and the major branches, so a
-    # pull request job can't read them. A 'workflow_run' job always has the
+    # Only the default branch deploys through 'canary', which has no required
+    # reviewers. Every other ref, a version tag included, deploys through
+    # 'release' and waits for its required reviewers. Both environments hold the
+    # deploy secrets and allow only the default branch and the major branches,
+    # so a pull request job can't read them. A 'workflow_run' job always has the
     # default branch as its ref, so the expression picks the environment from
-    # the tested ref. A version tag with a suffix holds a '-', so a tag such
-    # as '1.2.3-rc.x' still takes 'release'.
+    # the tested ref.
     environment: >-
-      ${{ github.event.workflow_run.head_branch != github.event.repository.default_branch
-      && !(endsWith(github.event.workflow_run.head_branch, '.x') && !contains(github.event.workflow_run.head_branch, '-'))
-      && 'release' || 'canary' }}
+      ${{ github.event.workflow_run.head_branch == github.event.repository.default_branch
+      && 'canary' || 'release' }}
 
     # Runs of a branch deploy 1 at a time, so no other run can push between
     # the tip check of a run and its push.
@@ -79,6 +77,24 @@ jobs:
           ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
           persist-credentials: false
+
+      # The next steps run code from the tested commit, so the ref is checked
+      # first, with commands from this workflow only.
+      - name: Check the tested ref
+        if: ${{ env.DEPLOY_REMOTE != '' }}
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [ "${HEAD_BRANCH}" = "${DEFAULT_BRANCH}" ] || [[ "${HEAD_BRANCH}" =~ ^[0-9]+\.x$ ]]; then
+            exit 0
+          fi
+          # 'Deploy to Remote' checks the name and the branch of a tag.
+          if git tag --points-at "${HEAD_SHA}" | grep -Fxq "${HEAD_BRANCH}"; then
+            exit 0
+          fi
+          echo "::error::'${HEAD_BRANCH}' is not the default branch '${DEFAULT_BRANCH}', a major branch, such as 1.x, or a tag, so it is not deployed."
+          exit 1
 
       - name: Install the tooling
         if: ${{ env.DEPLOY_REMOTE != '' }}
