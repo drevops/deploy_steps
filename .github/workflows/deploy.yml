@@ -86,7 +86,12 @@ jobs:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           if [ "${HEAD_BRANCH}" = "${DEFAULT_BRANCH}" ] || [[ "${HEAD_BRANCH}" =~ ^[0-9]+\.x$ ]]; then
-            exit 0
+            # A tag can have the name of a branch and point at any commit.
+            if git merge-base --is-ancestor "${HEAD_SHA}" "refs/remotes/origin/${HEAD_BRANCH}"; then
+              exit 0
+            fi
+            echo "::error::${HEAD_SHA} is not on the branch '${HEAD_BRANCH}', so it is not deployed."
+            exit 1
           fi
           # 'Deploy to Remote' checks the name and the branch of a tag.
           if git tag --points-at "${HEAD_SHA}" | grep -Fxq "${HEAD_BRANCH}"; then
