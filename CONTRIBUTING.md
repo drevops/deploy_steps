@@ -31,7 +31,7 @@ The build runs in 3 stages: it assembles the codebase, starts the PHP server and
 
 Never modify `scripts/eddy-tooling`, by hand or with AI. It comes from Eddy. A scaffold update replaces it with the copy from the new release. To change what a tooling command does, declare a patch for the package, as [Patching dependencies](#patching-dependencies) shows.
 
-`scripts/eddy-tooling` installs the newest release that the constraint in `scripts/.eddy-tooling-version` allows. When the file is missing, it installs the newest release and records its constraint there, such as `~1.4.0`. Commit the file, or every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold the extension on other releases, change the line and commit the file. The script runs Composer again only in these cases:
+`scripts/eddy-tooling` installs the newest release that the constraint in `scripts/.eddy-tooling-version` allows. When the file is missing, it installs the newest release and records its constraint there, such as `~1.4.0`. Commit the file, or every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. The `Deploy` workflow runs the package with the deploy key, so commit an exact version, such as `1.5.4`, in place of the `~` range that the script records. A new release then runs only after a reviewed commit. To hold the extension on other releases, change the line and commit the file. The script runs Composer again only in these cases:
 
 - The constraint changes.
 - The patches declared for the package change, or a local patch file changes.
@@ -330,7 +330,7 @@ Maintainers turn on these settings in the repository's **Settings**, so the work
 | Default workflow token | Read-only |
 | Default branch ruleset | Required checks, with no deletion and no force push, on the default branch and the major branches, such as `2.x` |
 | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
-| `release` environment | Required reviewers approve each version tag before it deploys |
+| `release` environment | Required reviewers approve each version tag and each push to a major branch other than the default branch before it deploys |
 
 Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
 
