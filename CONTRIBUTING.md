@@ -348,7 +348,7 @@ The Eddy installer applies these settings, the `release` environment and the lab
    shasum -a 256 --ignore-missing -c SHA256SUMS
    ```
 
-   Continue only when `gpg` reports a good signature from `7B8D 3C97 93E0 FF52 EAAB FEC8 E532 2FD0 EC15 511E` and `shasum` prints `install.php: OK`.
+   Continue only when `gpg` reports a good signature from the key with the fingerprint above and `shasum` prints `install.php: OK`.
 2. Export a GitHub token as `EDDY_GITHUB_TOKEN`, run the installer and remove the files:
 
    ```bash
