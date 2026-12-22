@@ -24,11 +24,10 @@ jobs:
 
     # Only the default branch deploys through 'canary', which has no required
     # reviewers. Every other ref, a version tag included, deploys through
-    # 'release' and waits for its required reviewers. Both environments hold the
-    # deploy secrets and allow only the default branch and the major branches,
-    # so a pull request job can't read them. A 'workflow_run' job always has the
-    # default branch as its ref, so the expression picks the environment from
-    # the tested ref.
+    # 'release' and waits for its required reviewers. A 'workflow_run' job always
+    # has the default branch as its ref, so the expression picks the environment
+    # from the tested ref. See 'RELEASING.md' for the settings of both
+    # environments.
     environment: >-
       ${{ github.event.workflow_run.head_branch == github.event.repository.default_branch
       && 'canary' || 'release' }}

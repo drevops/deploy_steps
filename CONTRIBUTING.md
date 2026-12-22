@@ -331,6 +331,7 @@ Maintainers turn on these settings in the repository's **Settings**, so the work
 | Default branch ruleset | Required checks, with no deletion and no force push, on the default branch and the major branches, such as `2.x` |
 | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
 | `release` environment | Required reviewers approve each version tag and each push to a major branch other than the default branch before it deploys |
+| `release` and `canary` branch policy | Only the default branch, by its exact name |
 
 Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
 
