@@ -335,11 +335,26 @@ Maintainers turn on these settings in the repository's **Settings**, so the work
 
 Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
 
-To apply these settings, the `release` environment and the labels, export a GitHub token as `EDDY_GITHUB_TOKEN` and run this command from the repository root:
+The Eddy installer applies these settings, the `release` environment and the labels. It gets a token that can change the repository, so verify it before you run it.
 
-```bash
-curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-install.php github && rm eddy-install.php
-```
+1. From the repository root, download the installer of the latest release and check its signature and checksum:
+
+   ```bash
+   curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/install.php
+   curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS
+   curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS.asc
+   gpg --keyserver hkps://keys.openpgp.org --recv-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E
+   gpg --verify SHA256SUMS.asc SHA256SUMS
+   shasum -a 256 --ignore-missing -c SHA256SUMS
+   ```
+
+   Continue only when `gpg` reports a good signature from `7B8D 3C97 93E0 FF52 EAAB FEC8 E532 2FD0 EC15 511E` and `shasum` prints `install.php: OK`.
+2. Export a GitHub token as `EDDY_GITHUB_TOKEN`, run the installer and remove the files:
+
+   ```bash
+   php install.php github
+   rm install.php SHA256SUMS SHA256SUMS.asc
+   ```
 
 [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
 
