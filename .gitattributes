@@ -12,6 +12,8 @@ CLAUDE.md          export-ignore
 Makefile           export-ignore
 renovate.json      export-ignore
 scripts            export-ignore
+social-preview.html export-ignore
+social-preview.png export-ignore
 tests              export-ignore
 
 # Files that a new project doesn't have, such as a tool configuration that
