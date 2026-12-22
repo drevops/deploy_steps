@@ -355,6 +355,7 @@ The Eddy installer applies these settings, the `release` environment and the lab
    php install.php github
    rm install.php SHA256SUMS SHA256SUMS.asc
    ```
+3. Restore the branch policy of both environments. Each run of the installer that sets up the environments replaces the exact default branch with the patterns `[0-9].x`, `[0-9][0-9].x` and `[0-9][0-9][0-9].x`, so any matching branch can read the deploy secrets. Under **Settings > Environments**, open `release` and then `canary`. In each one, add the exact name of the default branch under **Deployment branches and tags** and remove the 3 patterns.
 
 [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
 
