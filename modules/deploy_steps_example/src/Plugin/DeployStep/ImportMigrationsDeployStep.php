@@ -52,8 +52,18 @@ class ImportMigrationsDeployStep extends DeployStepBase {
   public function run(): void {
     $options = ['all' => TRUE];
 
+    $limit = $this->env('DRUPAL_MIGRATION_IMPORT_LIMIT');
+
+    if ($limit === '') {
+      $limit = '50';
+    }
+
+    if (!ctype_digit($limit)) {
+      throw new \InvalidArgumentException(sprintf('DRUPAL_MIGRATION_IMPORT_LIMIT must be a whole number, 0 or greater, but it is "%s".', $limit));
+    }
+
     // A limit of 0 imports everything; any positive value caps the batch.
-    $limit = (int) $this->env('DRUPAL_MIGRATION_IMPORT_LIMIT', '50');
+    $limit = (int) $limit;
 
     if ($limit > 0) {
       $options['limit'] = $limit;

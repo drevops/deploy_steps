@@ -58,6 +58,37 @@ class ImportMigrationsDeployStepTest extends DeployStepUnitTestBase {
       ['all' => TRUE, 'limit' => 10, 'update' => TRUE],
     ];
     yield 'unlimited' => [['DRUPAL_MIGRATION_IMPORT_LIMIT' => '0'], ['all' => TRUE]];
+    yield 'empty limit' => [['DRUPAL_MIGRATION_IMPORT_LIMIT' => ''], ['all' => TRUE, 'limit' => 50]];
+  }
+
+  /**
+   * Tests that an invalid limit stops the step before it imports anything.
+   *
+   * @dataProvider dataProviderRunInvalidLimit
+   */
+  #[DataProvider('dataProviderRunInvalidLimit')]
+  public function testRunInvalidLimit(string $limit): void {
+    putenv('DRUPAL_MIGRATION_IMPORT_LIMIT=' . $limit);
+
+    $step = $this->getMockBuilder(ImportMigrationsDeployStep::class)
+      ->setConstructorArgs([[], 'import_migrations', []])
+      ->onlyMethods(['drush'])
+      ->getMock();
+    $step->expects($this->never())->method('drush');
+
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('DRUPAL_MIGRATION_IMPORT_LIMIT must be a whole number');
+
+    $step->run();
+  }
+
+  /**
+   * Data provider for testRunInvalidLimit().
+   */
+  public static function dataProviderRunInvalidLimit(): \Iterator {
+    yield 'text' => ['abc'];
+    yield 'negative' => ['-5'];
+    yield 'decimal' => ['1.5'];
   }
 
   /**
