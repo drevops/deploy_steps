@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://www.drupal.org/project/deploy_steps" rel="noopener">
-  <img width=400px src=".github/assets/logo.png" alt="Deploy Steps logo"></a>
+  <img width=400px src="https://raw.githubusercontent.com/drevops/deploy_steps/1.x/.github/assets/logo.png" alt="Deploy Steps logo"></a>
 </div>
 
 <h1 align="center">Deploy Steps</h1>
