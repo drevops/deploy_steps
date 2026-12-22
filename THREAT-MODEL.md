@@ -129,7 +129,7 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
   - I30 `scripts/eddy-tooling` installs `drevops/eddy-tooling` only from the releases that the constraint in `scripts/.eddy-tooling-version` allows, and reinstalls when the SHA-256 of a local patch file changes. It stops when `composer.dev.json` declares a remote patch for `drevops/eddy-tooling` without a 64-hex `sha256` key, and composer-patches 2.x checks that key (assumed). A `file://` path counts as local. Enforced: `scripts/eddy-tooling` `manifest()`, `patch_checksums()`, `unpinned_patches()`, `is_remote()`.
   - I31 No code from the tested commit runs in the deploy job unless the commit is on the default branch or a `[0-9]+.x` branch that the ref names, or the ref is a tag on that commit. Any tag name passes, so the `tags` ruleset must cover every tag. Enforced: `.github/workflows/deploy.yml` `Check the tested ref`; the `tags` ruleset.
   - I32 `scripts/.eddy-tooling-version` holds an exact version, so a new `drevops/eddy-tooling` release reaches the deploy job only through a commit. Enforced: `scripts/.eddy-tooling-version`.
-  - I33 A pull request title adds no active link or mention to the draft release notes, apart from a bare URL. Enforced: `.github/release-drafter.yml` `change-title-escapes`.
+  - I33 A pull request title adds no masked link or mention to the draft release notes. A bare URL and an issue reference, such as `#123`, still link. Enforced: `.github/release-drafter.yml` `change-title-escapes`.
 - sinks: `vendor/bin/eddy-deploy` with `DEPLOY_SSH_KEY`, which pushes to `DEPLOY_REMOTE`; the draft release; the Composer install of `drevops/eddy-tooling`
 
 ## Global invariants
