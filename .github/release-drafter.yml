@@ -1,10 +1,7 @@
 name-template: '$RESOLVED_VERSION'
 tag-template: '$RESOLVED_VERSION'
 change-template: '- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)'
-# A pull request author can edit the title after the merge, so links and
-# mentions are escaped too. Text in backticks is escaped only when the backtick
-# is in the list.
-change-title-escapes: '\<*_&[]@`'
+change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 # A resolver with no `when` condition matches every change, so this is the
 # increment applied to a release that no other category resolves.
 categories:

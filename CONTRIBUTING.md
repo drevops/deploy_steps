@@ -31,7 +31,7 @@ The build runs in 3 stages: it assembles the codebase, starts the PHP server and
 
 Never modify `scripts/eddy-tooling`, by hand or with AI. It comes from Eddy. A scaffold update replaces it with the copy from the new release. To change what a tooling command does, declare a patch for the package, as [Patching dependencies](#patching-dependencies) shows.
 
-`scripts/eddy-tooling` installs the newest release that the constraint in `scripts/.eddy-tooling-version` allows. When the file is missing, it installs the newest release and records its constraint there, such as `~1.4.0`. Commit the file, or every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. The `Deploy` workflow runs the package with the deploy key, so commit an exact version, such as `1.5.4`, in place of the `~` range that the script records. A new release then runs only after a reviewed commit. To hold the extension on other releases, change the line and commit the file. The script runs Composer again only in these cases:
+`scripts/eddy-tooling` installs the newest release that the constraint in `scripts/.eddy-tooling-version` allows. When the file is missing, it installs the newest release and records its constraint there, such as `~1.4.0`. Commit the file, or every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold the extension on other releases, change the line and commit the file. The script runs Composer again only in these cases:
 
 - The constraint changes.
 - The patches declared for the package change, or a local patch file changes.
@@ -330,32 +330,15 @@ Maintainers turn on these settings in the repository's **Settings**, so the work
 | Default workflow token | Read-only |
 | Default branch ruleset | Required checks, with no deletion and no force push, on the default branch and the major branches, such as `2.x` |
 | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
-| `release` environment | Required reviewers approve each version tag and each push to a major branch other than the default branch before it deploys |
-| `release` and `canary` branch policy | Only the default branch, by its exact name |
+| `release` environment | Required reviewers approve each version tag before it deploys |
 
 Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
 
-The Eddy installer applies these settings, the `release` environment and the labels. It gets a token that can change the repository, so verify it before you run it.
+To apply these settings, the `release` environment and the labels, export a GitHub token as `EDDY_GITHUB_TOKEN` and run this command from the repository root:
 
-1. From the repository root, download the installer of the latest release and check its signature and checksum:
-
-   ```bash
-   curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/install.php
-   curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS
-   curl -fsSLO https://github.com/drevops/eddy/releases/latest/download/SHA256SUMS.asc
-   gpg --keyserver hkps://keys.openpgp.org --recv-keys 7B8D3C9793E0FF52EAABFEC8E5322FD0EC15511E
-   gpg --verify SHA256SUMS.asc SHA256SUMS
-   shasum -a 256 --ignore-missing -c SHA256SUMS
-   ```
-
-   Continue only when `gpg` reports a good signature from the key with the fingerprint above and `shasum` prints `install.php: OK`.
-2. Export a GitHub token as `EDDY_GITHUB_TOKEN`, run the installer and remove the files:
-
-   ```bash
-   php install.php github
-   rm install.php SHA256SUMS SHA256SUMS.asc
-   ```
-3. Restore the branch policy of both environments. Each run of the installer that sets up the environments replaces the exact default branch with the patterns `[0-9].x`, `[0-9][0-9].x` and `[0-9][0-9][0-9].x`, so any matching branch can read the deploy secrets. Under **Settings > Environments**, open `release` and then `canary`. In each one, add the exact name of the default branch under **Deployment branches and tags** and remove the 3 patterns.
+```bash
+curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-install.php github && rm eddy-install.php
+```
 
 [Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
 
