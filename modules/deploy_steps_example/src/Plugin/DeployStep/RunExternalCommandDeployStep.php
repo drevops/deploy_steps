@@ -72,7 +72,11 @@ class RunExternalCommandDeployStep extends DeployStepBase {
    * @SuppressWarnings("PHPMD.StaticAccess")
    */
   protected function commandPath(): string {
-    return (string) Settings::get('deploy_steps_example_command', '');
+    $command = (string) Settings::get('deploy_steps_example_command', '');
+
+    // Process looks up a bare file name in PATH, but is_file() resolves it
+    // against the working directory.
+    return $command === '' || str_contains($command, DIRECTORY_SEPARATOR) ? $command : '.' . DIRECTORY_SEPARATOR . $command;
   }
 
 }

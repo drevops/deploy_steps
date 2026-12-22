@@ -23,9 +23,12 @@ class RunExternalCommandDeployStepTest extends UnitTestCase {
 
   /**
    * Tests that run() shells out to the configured command.
+   *
+   * @dataProvider dataProviderRun
    */
-  public function testRun(): void {
-    new Settings(['deploy_steps_example_command' => '/opt/deploy/post-deploy.sh']);
+  #[DataProvider('dataProviderRun')]
+  public function testRun(string $command, string $expected): void {
+    new Settings(['deploy_steps_example_command' => $command]);
 
     $step = $this->getMockBuilder(RunExternalCommandDeployStep::class)
       ->setConstructorArgs([[], 'run_external_command', []])
@@ -33,9 +36,19 @@ class RunExternalCommandDeployStepTest extends UnitTestCase {
       ->getMock();
     $step->expects($this->once())
       ->method('exec')
-      ->with('/opt/deploy/post-deploy.sh');
+      ->with($expected);
 
     $step->run();
+  }
+
+  /**
+   * Data provider for testRun().
+   */
+  public static function dataProviderRun(): \Iterator {
+    yield 'absolute path' => ['/opt/deploy/post-deploy.sh', '/opt/deploy/post-deploy.sh'];
+    yield 'relative path' => ['scripts/post-deploy.sh', 'scripts/post-deploy.sh'];
+    // A bare name must not resolve to another program in PATH.
+    yield 'bare file name' => ['post-deploy.sh', './post-deploy.sh'];
   }
 
   /**
