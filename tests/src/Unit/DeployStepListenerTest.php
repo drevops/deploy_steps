@@ -59,7 +59,12 @@ class DeployStepListenerTest extends UnitTestCase {
    */
   public static function dataProviderRunPreDeploySteps(): \Iterator {
     yield 'console deploy:hook' => [new Command('deploy:hook'), TRUE];
-    yield 'annotated deploy:hook' => [new AnnotatedCommand('deploy:hook'), FALSE];
+
+    // Drush 15 does not install the annotated-command library.
+    if (class_exists(AnnotatedCommand::class)) {
+      yield 'annotated deploy:hook' => [new AnnotatedCommand('deploy:hook'), FALSE];
+    }
+
     yield 'other command' => [new Command('cache:rebuild'), FALSE];
   }
 
@@ -85,7 +90,12 @@ class DeployStepListenerTest extends UnitTestCase {
     yield 'console deploy:hook succeeded' => [new Command('deploy:hook'), Command::SUCCESS, NULL, TRUE];
     yield 'console deploy:hook failed' => [new Command('deploy:hook'), Command::FAILURE, NULL, FALSE];
     yield 'console deploy:hook interrupted' => [new Command('deploy:hook'), Command::SUCCESS, 15, FALSE];
-    yield 'annotated deploy:hook' => [new AnnotatedCommand('deploy:hook'), Command::SUCCESS, NULL, FALSE];
+
+    // Drush 15 does not install the annotated-command library.
+    if (class_exists(AnnotatedCommand::class)) {
+      yield 'annotated deploy:hook' => [new AnnotatedCommand('deploy:hook'), Command::SUCCESS, NULL, FALSE];
+    }
+
     yield 'other command' => [new Command('cache:rebuild'), Command::SUCCESS, NULL, FALSE];
   }
 

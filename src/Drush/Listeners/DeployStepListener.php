@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace Drupal\deploy_steps\Drush\Listeners;
 
-use Consolidation\AnnotatedCommand\AnnotatedCommand;
-use Drupal\deploy_steps\DeployStepInterface;
+use Drupal\deploy_steps\ConsoleDeployHookTrait;
 use Drupal\deploy_steps\DeployStepRunner;
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Event\ConsoleCommandEvent;
-use Symfony\Component\Console\Event\ConsoleTerminateEvent;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
- * Runs deploy step plugins around a Symfony Console `deploy:hook` command.
+ * Runs deploy step plugins around a Symfony Console `drush deploy:hook`.
  *
  * Drush 14 implements `deploy:hook` as a Console command, which annotated
  * command hooks do not reach. This listener runs the phases from the Console
  * command and terminate events instead. An annotated `deploy:hook` is skipped,
  * since DeployStepCommands already hooks it.
+ *
+ * The `drush` entry point dispatches these events through its own dispatcher.
+ * \Drupal\deploy_steps\EventSubscriber\DeployStepSubscriber covers `dr`.
  */
 #[AsEventListener(method: 'runPreDeploySteps')]
 #[AsEventListener(method: 'runPostDeploySteps')]
 final readonly class DeployStepListener {
+
+  use ConsoleDeployHookTrait;
 
   /**
    * Constructs a DeployStepListener object.
@@ -49,47 +50,10 @@ final readonly class DeployStepListener {
   }
 
   /**
-   * Runs PRE-phase plugins before a Console `deploy:hook` command.
-   *
-   * @param \Symfony\Component\Console\Event\ConsoleCommandEvent $event
-   *   The event dispatched before the command runs.
+   * {@inheritdoc}
    */
-  public function runPreDeploySteps(ConsoleCommandEvent $event): void {
-    if (!$this->isConsoleDeployHook($event->getCommand())) {
-      return;
-    }
-
-    $this->deployStepRunner->run(DeployStepInterface::PHASE_PRE);
-  }
-
-  /**
-   * Runs POST-phase plugins after a Console `deploy:hook` command succeeds.
-   *
-   * @param \Symfony\Component\Console\Event\ConsoleTerminateEvent $event
-   *   The event dispatched after the command runs.
-   */
-  public function runPostDeploySteps(ConsoleTerminateEvent $event): void {
-    // Post-phase steps assume the deploy hooks completed, so a failed or
-    // interrupted `deploy:hook` skips them. The exit code of an interrupted
-    // command can be 0.
-    if ($event->getExitCode() !== Command::SUCCESS || $event->getInterruptingSignal() !== NULL || !$this->isConsoleDeployHook($event->getCommand())) {
-      return;
-    }
-
-    $this->deployStepRunner->run(DeployStepInterface::PHASE_POST);
-  }
-
-  /**
-   * Checks whether a command is `deploy:hook` implemented as a Console command.
-   *
-   * @param \Symfony\Component\Console\Command\Command|null $command
-   *   The command, or NULL when the event carries none.
-   *
-   * @return bool
-   *   TRUE for a Console `deploy:hook` command, FALSE otherwise.
-   */
-  protected function isConsoleDeployHook(?Command $command): bool {
-    return $command instanceof Command && !$command instanceof AnnotatedCommand && $command->getName() === 'deploy:hook';
+  protected function runner(): DeployStepRunner {
+    return $this->deployStepRunner;
   }
 
 }

@@ -10,6 +10,12 @@ use Drupal\deploy_steps\DeployStepInterface;
 use Drupal\deploy_steps\DeployStepRunner;
 use Drupal\KernelTests\KernelTestBase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\ConsoleEvents;
+use Symfony\Component\Console\Event\ConsoleCommandEvent;
+use Symfony\Component\Console\Event\ConsoleTerminateEvent;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 
 /**
  * Tests deploy step discovery and the runner against a real site.
@@ -34,6 +40,31 @@ class DeployStepKernelTest extends KernelTestBase {
     $this->assertArrayHasKey('import_migrations', $steps);
     $this->assertArrayHasKey('reindex_search_api', $steps);
     $this->assertArrayHasKey('run_external_command', $steps);
+  }
+
+  /**
+   * Tests that the Console events of `dr deploy:hook` reach the runner.
+   *
+   * The runner is replaced after the dispatcher exists, as when `deploy:hook`
+   * rebuilds the container.
+   */
+  public function testConsoleEventsRunPhases(): void {
+    $dispatcher = $this->container->get('event_dispatcher');
+
+    $phases = [];
+    $runner = $this->createStub(DeployStepRunner::class);
+    $runner->method('run')->willReturnCallback(static function (?string $phase) use (&$phases): void {
+      $phases[] = $phase;
+    });
+    $this->container->set(DeployStepRunner::class, $runner);
+
+    foreach (['cache:rebuild', 'deploy:hook'] as $name) {
+      $command = new Command($name);
+      $dispatcher->dispatch(new ConsoleCommandEvent($command, new ArrayInput([]), new NullOutput()), ConsoleEvents::COMMAND);
+      $dispatcher->dispatch(new ConsoleTerminateEvent($command, new ArrayInput([]), new NullOutput(), Command::SUCCESS), ConsoleEvents::TERMINATE);
+    }
+
+    $this->assertSame([DeployStepInterface::PHASE_PRE, DeployStepInterface::PHASE_POST], $phases);
   }
 
   /**
