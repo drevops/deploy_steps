@@ -69,9 +69,10 @@ final readonly class DeployStepListener {
    *   The event dispatched after the command runs.
    */
   public function runPostDeploySteps(ConsoleTerminateEvent $event): void {
-    // Post-phase steps assume the deploy hooks completed, so a failed
-    // `deploy:hook` skips them.
-    if ($event->getExitCode() !== Command::SUCCESS || !$this->isConsoleDeployHook($event->getCommand())) {
+    // Post-phase steps assume the deploy hooks completed, so a failed or
+    // interrupted `deploy:hook` skips them. The exit code of an interrupted
+    // command can be 0.
+    if ($event->getExitCode() !== Command::SUCCESS || $event->getInterruptingSignal() !== NULL || !$this->isConsoleDeployHook($event->getCommand())) {
       return;
     }
 

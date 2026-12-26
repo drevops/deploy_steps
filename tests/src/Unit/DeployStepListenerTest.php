@@ -69,22 +69,24 @@ class DeployStepListenerTest extends UnitTestCase {
    * @dataProvider dataProviderRunPostDeploySteps
    */
   #[DataProvider('dataProviderRunPostDeploySteps')]
-  public function testRunPostDeploySteps(Command $command, int $exit_code, bool $expected): void {
+  public function testRunPostDeploySteps(Command $command, int $exit_code, ?int $signal, bool $expected): void {
     $runner = $this->createMock(DeployStepRunner::class);
     $runner->expects($expected ? $this->once() : $this->never())->method('run')->with(DeployStepInterface::PHASE_POST);
 
     $listener = new DeployStepListener($runner);
-    $listener->runPostDeploySteps(new ConsoleTerminateEvent($command, new ArrayInput([]), new NullOutput(), $exit_code));
+    $listener->runPostDeploySteps(new ConsoleTerminateEvent($command, new ArrayInput([]), new NullOutput(), $exit_code, $signal));
   }
 
   /**
    * Data provider for testRunPostDeploySteps().
    */
   public static function dataProviderRunPostDeploySteps(): \Iterator {
-    yield 'console deploy:hook succeeded' => [new Command('deploy:hook'), Command::SUCCESS, TRUE];
-    yield 'console deploy:hook failed' => [new Command('deploy:hook'), Command::FAILURE, FALSE];
-    yield 'annotated deploy:hook' => [new AnnotatedCommand('deploy:hook'), Command::SUCCESS, FALSE];
-    yield 'other command' => [new Command('cache:rebuild'), Command::SUCCESS, FALSE];
+    // 15 is SIGTERM. The constant needs the pcntl extension.
+    yield 'console deploy:hook succeeded' => [new Command('deploy:hook'), Command::SUCCESS, NULL, TRUE];
+    yield 'console deploy:hook failed' => [new Command('deploy:hook'), Command::FAILURE, NULL, FALSE];
+    yield 'console deploy:hook interrupted' => [new Command('deploy:hook'), Command::SUCCESS, 15, FALSE];
+    yield 'annotated deploy:hook' => [new AnnotatedCommand('deploy:hook'), Command::SUCCESS, NULL, FALSE];
+    yield 'other command' => [new Command('cache:rebuild'), Command::SUCCESS, NULL, FALSE];
   }
 
 }

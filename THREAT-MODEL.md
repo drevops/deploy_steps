@@ -57,7 +57,7 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 - reached by: P4
 - input: the `deploy:hook` command that Drush runs, and its result or exit code
 - invariants:
-  - I1 Post-phase steps run only when `deploy:hook` succeeded. On Drush 12 and 13, a non-zero `ExitCodeInterface` or integer result skips them. On Drush 14, a non-zero Console exit code skips them. Enforced: `src/Drush/Commands/DeployStepCommands.php` `runPostDeploySteps()`, `isFailure()`; `src/Drush/Listeners/DeployStepListener.php` `runPostDeploySteps()`.
+  - I1 Post-phase steps run only when `deploy:hook` succeeded. On Drush 12 and 13, a non-zero `ExitCodeInterface` or integer result skips them. On Drush 14, a non-zero Console exit code or an interrupting signal skips them. Enforced: `src/Drush/Commands/DeployStepCommands.php` `runPostDeploySteps()`, `isFailure()`; `src/Drush/Listeners/DeployStepListener.php` `runPostDeploySteps()`.
   - I2 Each phase runs at most once per `deploy:hook`, because the listener ignores an `AnnotatedCommand`, which the command hooks already cover. Enforced: `src/Drush/Listeners/DeployStepListener.php` `isConsoleDeployHook()`.
   - I3 The phases run only around a command named exactly `deploy:hook`. Enforced: the `target: 'deploy:hook'` hook attributes in `src/Drush/Commands/DeployStepCommands.php`; `src/Drush/Listeners/DeployStepListener.php` `isConsoleDeployHook()`.
   - I4 The runner catches no exception from `skip()` or `run()`, so a failing step stops the deploy and no later step of the phase runs. Enforced: `src/DeployStepRunner.php` `runPhase()`; `tests/src/Unit/DeployStepRunnerTest.php` `testStepFailureAborts()`.
