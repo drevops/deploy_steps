@@ -1,8 +1,8 @@
 {
     "name": "drupal/deploy_steps",
     "description": "Runs repeatable, run-on-every-deploy logic as discoverable deploy step plugins.",
-    "type": "drupal-module",
     "license": "GPL-2.0-or-later",
+    "type": "drupal-module",
     "authors": [
         {
             "name": "Alex Skrypnyk",
