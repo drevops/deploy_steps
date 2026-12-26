@@ -39,7 +39,7 @@
 - **Weighted order** - Steps run in ascending weight within each phase.
 - **Explained skips** - A step returns a reason to skip, and the deploy log shows that reason.
 - **Helpers for heavy work** - Traits run Drush sub-commands and external programs in their own processes and stream their output to the deploy log.
-- **Consistent phases** - Both phases behave the same on Drush 12, 13 and 14. Each phase runs once per `drush deploy:hook`.
+- **Consistent phases** - Both phases behave the same on Drush 12, 13, 14 and 15. Each phase runs once per `deploy:hook`.
 
 ## 📦 Installation
 
@@ -47,6 +47,8 @@
 composer require drupal/deploy_steps
 drush pm:install deploy_steps
 ```
+
+Drush 15 adds its commands to `dr`, the command line of Drupal core, and drops the `drush` command. On Drush 15, replace `drush` with `dr` in the commands on this page.
 
 ## 🚀 Post-installation
 
@@ -61,7 +63,7 @@ The module owns the single pair of Drush hooks that run before and after `deploy
 
 `deploy:hook` is the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it after the database updates and the configuration import. On Drush 13.5 and later, `drush deploy` then runs `cache:warm`, so the deploy can still fail after the post-phase steps finish. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook, a `deploy:hook` error or an interrupted `deploy:hook` skips them.
 
-On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead.
+On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead. On Drush 15, `dr` sends the same events to Drupal's event dispatcher, where an event subscriber of the module runs the phases.
 
 ### Add a deploy step
 
@@ -117,6 +119,8 @@ The signature is `drush(string $command, array $args = [], array $options = [])`
 
 When `drush()` runs a command that builds a Drupal batch, such as `migrate:import` or `search-api:index`, Drush processes the batch across subprocesses that restart as memory fills up. Drush re-enters a `hook_update_N()` that uses `$sandbox` the same way.
 
+`drush()` runs the sub-command with `dr` when `dr` runs the deploy. Drush 15 doesn't load the Drush command classes of other modules and drops the `migrate:*` commands. Before you move to Drush 15, run `dr list` to check that it lists each command your steps call. A missing command stops the deploy.
+
 #### Run an external command
 
 `ExecTrait` provides an `exec()` helper for running a non-Drush program. Compose it into a step with `use`. `exec()` runs the command through Symfony's `Process` and streams its output to the deploy log. A non-zero exit throws an exception that stops the deploy.
@@ -151,8 +155,8 @@ The `deploy_steps_example` submodule ships a unit test to copy for each of its s
 
 ## 📋 Additional requirements
 
-- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14`, because the module runs its steps from the `deploy:hook` command. Drush 15 isn't supported.
-- On Drupal 12, the `14.x-dev` branch of Drush, because Drush 13 doesn't support Drupal 12 and Drush 14 has no stable release. To let Composer install the branch, set `minimum-stability` to `dev` and `prefer-stable` to `true` in your site's `composer.json`.
+- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14 || ^15`, because the module runs its steps from the `deploy:hook` command. Drush 15 needs Drupal 11.5 or later.
+- On Drupal 12, Drush 15, because Drush 13 doesn't support Drupal 12 and Drush 14 has no stable release. A site that still needs the `drush` command can use the `14.x-dev` branch. To let Composer install the branch, set `minimum-stability` to `dev` and `prefer-stable` to `true` in your site's `composer.json`.
 
 ## 🧰 Recommended modules
 
@@ -173,7 +177,7 @@ None.
 
 ## 🧩 Example submodule
 
-The optional `deploy_steps_example` submodule demonstrates these patterns in 3 steps. Model your own steps and their unit tests on them. Each step skips itself when its prerequisite is missing, so enabling the submodule never breaks a deploy on its own. To enable it:
+The optional `deploy_steps_example` submodule demonstrates these patterns in 3 steps. Model your own steps and their unit tests on them. Each step skips itself when the module or setting it needs is missing. On Drush 15, also check that `dr list` lists the commands these steps run. To enable it:
 
 ```bash
 drush pm:install deploy_steps_example
