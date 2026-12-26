@@ -59,7 +59,7 @@ Deploy Steps has no settings page and no permissions.
 
 The module owns the single pair of Drush hooks that run before and after `deploy:hook`. On every deploy, it discovers every `DeployStep` plugin from every enabled module and groups the plugins by phase. It orders each phase by weight, checks each plugin's skip reason and runs the rest.
 
-`deploy:hook` is the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it after the database updates and the configuration import. On Drupal 11.2 and later, `drush deploy` then runs `cache:warm`, so a post-phase step can finish before a later deploy command fails. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook or a `deploy:hook` error skips them.
+`deploy:hook` is the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it after the database updates and the configuration import. On Drupal 11.2 and later, `drush deploy` then runs `cache:warm`, so a post-phase step can finish before a later deploy command fails. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook, a `deploy:hook` error or an interrupted `deploy:hook` skips them.
 
 On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead.
 
