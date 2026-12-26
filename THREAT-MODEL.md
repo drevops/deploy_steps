@@ -106,7 +106,7 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 - invariants:
   - I16 The `lint` and `test` jobs, which run pull request code, hold only `contents: read`. Enforced: `.github/workflows/test.yml` `jobs.lint.permissions`, `jobs.test.permissions`.
   - I17 `audit-repository`, which holds `id-token: write` and `security-events: write` to publish the Scorecard results, runs only on events other than `pull_request`, only in the base repository, and only on the default branch. Enforced: `.github/workflows/audit.yml` `jobs.audit-repository.if`.
-  - I18 `audit-code` holds `security-events: write` and runs on `pull_request` too. It runs none of the code that it checks out: CodeQL runs with `build-mode: none`, and Semgrep runs in a digest-pinned container. Enforced: `.github/workflows/audit.yml` `jobs.audit-code` steps.
+  - I18 `audit-code` holds `security-events: write` and runs on `pull_request` too. It runs none of the code that it checks out: CodeQL runs with `build-mode: none`, and Semgrep runs in a digest-pinned container. Semgrep gets the names of the Drupal PHP files in the pull request head as quoted arguments after `--`, so a file name can't become an option or a command. Enforced: `.github/workflows/audit.yml` `jobs.audit-code` steps.
   - I19 `assign-author`, which holds `pull-requests: write`, runs only for pull requests whose head is in the base repository and whose author isn't `renovate[bot]`. Enforced: `.github/workflows/assign-author.yml` `jobs.assign-author.if`.
   - I20 The `lint` job uses the npm cache only on push events. Enforced: `.github/workflows/test.yml` `Setup Node.js` `cache`.
   - I21 (retired)
