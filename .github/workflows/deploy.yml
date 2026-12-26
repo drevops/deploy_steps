@@ -71,14 +71,31 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install the tooling
+      # The tested commit selects the tooling release, so the workflow itself
+      # checks that a branch deploys only its tip. A tag on the commit passes,
+      # and the tooling checks its name and its branch.
+      - name: Check the tested ref
+        id: tested-ref
         if: ${{ env.DEPLOY_REMOTE != '' }}
+        run: |
+          tag="$(git tag --points-at "${HEAD_SHA}" --list "${DEPLOY_REF}")"
+          tip="$(git rev-parse --verify --quiet "refs/remotes/origin/${DEPLOY_REF}" || true)"
+          if [ -n "${tag}" ] || [ "${tip}" = "${HEAD_SHA}" ]; then
+            echo "deploy=1" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::notice::Skip deployment because ${HEAD_SHA} is not the tip of ${DEPLOY_REF}."
+          fi
+        env:
+          DEPLOY_REF: ${{ github.event.workflow_run.head_branch }}
+
+      - name: Install the tooling
+        if: ${{ steps.tested-ref.outputs.deploy == '1' }}
         run: ./scripts/eddy-tooling
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install SSH key
-        if: ${{ env.DEPLOY_REMOTE != '' }}
+        if: ${{ steps.tested-ref.outputs.deploy == '1' }}
         uses: shimataro/ssh-key-action@87a8f067114a8ce263df83e9ed5c849953548bc3 # v2.8.1
         with:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -88,7 +105,7 @@ jobs:
           known_hosts: unnecessary
 
       - name: Deploy to Remote
-        if: ${{ env.DEPLOY_REMOTE != '' }}
+        if: ${{ steps.tested-ref.outputs.deploy == '1' }}
         run: vendor/bin/eddy-deploy
         env:
           # Optional repository variable that renames the destination branch of
