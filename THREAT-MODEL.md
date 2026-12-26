@@ -93,7 +93,7 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 - reached by: P4, P5
 - input: `DRUPAL_MIGRATION_SKIP`, `DRUPAL_MIGRATION_IMPORT_LIMIT` and `DRUPAL_MIGRATION_UPDATE`; `$settings['environment']` and `$settings['deploy_steps_example_command']`. The submodule runs only on a site that enables it
 - invariants:
-  - I13 `ImportMigrationsDeployStep` passes `migrate:import` only the fixed options `all`, `limit` and `update`. It casts the limit to an integer. Enforced: `modules/deploy_steps_example/src/Plugin/DeployStep/ImportMigrationsDeployStep.php` `run()`.
+  - I13 `ImportMigrationsDeployStep` passes `migrate:import` only the fixed options `all`, `limit` and `update`. It throws on a limit that isn't a whole number and casts the rest to an integer. Enforced: `modules/deploy_steps_example/src/Plugin/DeployStep/ImportMigrationsDeployStep.php` `run()`.
   - I14 `RunExternalCommandDeployStep` runs only the file that `$settings['deploy_steps_example_command']` names, with no arguments. It skips on the `local` environment and when the setting is empty or names no file. Enforced: `modules/deploy_steps_example/src/Plugin/DeployStep/RunExternalCommandDeployStep.php` `skip()`, `run()`.
   - I15 Each Drush example step skips when the module that provides its command isn't enabled. Enforced: `ImportMigrationsDeployStep::skip()` for `migrate_tools`; `modules/deploy_steps_example/src/Plugin/DeployStep/ReindexSearchApiDeployStep.php` `skip()` for `search_api`.
 - sinks: `drush('migrate:import')`, `drush('search-api:index')`, `exec()`

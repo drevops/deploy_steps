@@ -87,9 +87,9 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 ## Project Structure
 
 **Key Directories:**
-- `src/` - Extension source code (services, forms, etc.)
-- `tests/src/` - PHPUnit tests (Unit/, Kernel/, Functional/)
-- `config/schema/` - Configuration schema definitions
+- `src/` - Extension source code: the `DeployStep` attribute, the plugin manager, the runner, the Drush integration, the step base class and the step traits
+- `modules/deploy_steps_example/` - Example submodule with 3 deploy steps and their unit tests
+- `tests/src/` - PHPUnit tests (Unit/, Kernel/)
 - `build/` - Assembled Drupal codebase (symlinked extension)
 - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
 - `scripts/eddy-tooling` - Installs the tooling package into `vendor/`, from the releases that the constraint in `scripts/.eddy-tooling-version` allows, and records the newest release there when the file is missing. The command wrappers and CI run it before the tooling commands
@@ -97,10 +97,11 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 
 ## Architecture
 
-- **Service-based architecture**: Main functionality in services registered via `*.services.yml`
-- **Configuration-driven**: Uses Drupal configuration system with schema validation
-- **Test coverage**: Unit, kernel, and functional test examples provided
-- **Form integration**: Admin forms in `src/Form/` for configuration
+- **Services**: `deploy_steps.services.yml` registers the plugin manager (`DeployStepManager`), the runner (`DeployStepRunner`) and the `deploy_steps` logger channel
+- **Plugins**: `DeployStepManager` discovers the `DeployStep` plugins in `src/Plugin/DeployStep/` of every enabled module. `DeployStepRunner` runs them by phase and weight
+- **Drush integration**: On Drush 12 and 13, `src/Drush/Commands/DeployStepCommands.php` runs the phases from command hooks. On Drush 14, `src/Drush/Listeners/DeployStepListener.php` runs them from Console events
+- **Step helpers**: A step extends `DeployStepBase` and composes `DrushTrait`, `ExecTrait`, `EnvironmentTrait` or `EnvTrait` as it needs them
+- **Test coverage**: Unit and kernel tests. The module has no functional tests, configuration or forms
 
 ## Environment Variables
 
@@ -140,7 +141,7 @@ To change a file, run `make eject <file>` or `ahoy eject <file>` to copy the too
 
 - **GitHub Actions**: `.github/workflows/test.yml` and deployment
 - **Matrix testing**:
-  - Drupal 11 on PHP 8.3-8.5
+  - Drupal 11 on PHP 8.3 and 8.5
   - Drupal 12 on PHP 8.5
 - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch and the major branches. Version tags deploy through the `release` environment, with required reviewers, and the default branch and the `.x` branches through `canary`. Both environments hold the `DEPLOY_*` secrets and allow only the default branch and the major branches, so pull request jobs can't read them
 - **Audit**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning

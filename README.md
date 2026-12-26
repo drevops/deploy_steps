@@ -29,7 +29,7 @@
 
 ---
 
-**Deploy Steps** runs repeatable tasks on every Drupal deploy, such as reindexing search or importing migrations. Drupal and Drush record their run-once hooks (`hook_update_N()`, `hook_post_update_NAME()`, `hook_deploy_NAME()`) as completed and never run them again, so they can't express "run on every deploy". Deploy Steps is for site developers who need that layer: any enabled module declares a deploy step plugin, and the module runs it from `drush deploy:hook` on every deploy.
+**Deploy Steps** runs repeatable tasks on every Drupal deploy, such as reindexing search or importing migrations. Drupal and Drush record their run-once hooks (`hook_update_N()`, `hook_post_update_NAME()`, `hook_deploy_NAME()`) as completed and never run them again, so they can't express "run on every deploy". Deploy Steps is for site developers who need that layer: any enabled module declares a deploy step plugin, and Deploy Steps runs it from `drush deploy:hook` on every deploy.
 
 ## ✨ Features
 
@@ -39,7 +39,7 @@
 - **Weighted order** - Steps run in ascending weight within each phase.
 - **Explained skips** - A step returns a reason to skip, and the deploy log shows that reason.
 - **Helpers for heavy work** - Traits run Drush sub-commands and external programs in their own processes and stream their output to the deploy log.
-- **Every Drush version** - Both phases behave the same on Drush 12, 13 and 14. Each phase runs once per deploy.
+- **Consistent phases** - Both phases behave the same on Drush 12, 13 and 14. Each phase runs once per `drush deploy:hook`.
 
 ## 📦 Installation
 
@@ -59,7 +59,7 @@ Deploy Steps has no settings page and no permissions.
 
 The module owns the single pair of Drush hooks that run before and after `deploy:hook`. On every deploy, it discovers every `DeployStep` plugin from every enabled module and groups the plugins by phase. It orders each phase by weight, checks each plugin's skip reason and runs the rest.
 
-`deploy:hook` is the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it after the database updates and the configuration import. On Drupal 11.2 and later, `drush deploy` then runs `cache:warm`, so a post-phase step can finish before a later deploy command fails. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook, a `deploy:hook` error or an interrupted `deploy:hook` skips them.
+`deploy:hook` is the command that runs pending `hook_deploy_NAME()` hooks. `drush deploy` calls it after the database updates and the configuration import. On Drush 13.5 and later, `drush deploy` then runs `cache:warm`, so the deploy can still fail after the post-phase steps finish. Pre-phase steps run before the `deploy:hook` body. Post-phase steps assume the deploy hooks completed, so they run only after `deploy:hook` succeeds. A failed deploy hook, a `deploy:hook` error or an interrupted `deploy:hook` skips them.
 
 On Drush 12 and 13, the module runs the phases from `pre-command` and `post-command` command hooks. Drush 14 implements `deploy:hook` as a Symfony Console command, which command hooks don't reach. On Drush 14, the module listens for the command's Console events instead.
 
@@ -99,17 +99,21 @@ final class RebuildSearchIndex extends DeployStepBase {
 }
 ```
 
-- **`weight`** sets the run order within the phase. Lower weights run first.
+- **`id`** is the plugin ID. It's the only required argument of the attribute.
+- **`label`** names the step in the deploy log. It defaults to the plugin ID.
+- **`weight`** sets the run order within the phase. Lower weights run first, and the default is `0`.
 - **`phase`** sets when the step runs: `PHASE_PRE` before the `deploy:hook` body, or `PHASE_POST` after it. `PHASE_POST` is the default.
 - **`skip()`** returns `NULL` to run the step, or a *reason* to skip it. The deploy log shows the reason, so every skip is explained. [The environment convention](#the-environment-convention) covers the common case of skipping by environment.
 - **`run()`** is the step. It must be idempotent. Throw an exception to stop the deploy.
 - Every step gets the common services injected: `$this->moduleHandler`, `$this->state`, `$this->entityTypeManager` and `$this->configFactory`. For any other service, override `create()`, call `parent::create()` and assign the service to a property.
 
-A module can declare any number of steps. Each step is its own plugin with its own ID.
+A module can declare any number of steps. Each step is its own plugin with its own ID. To change the weight or phase of a step from another module, implement `hook_deploy_step_info_alter()`. It receives the plugin definitions, keyed by plugin ID.
 
 #### Long-running and memory-bound work
 
-`DrushTrait` provides a `drush()` helper for heavy work, such as migrations, source-DB import or bulk reindex. Compose it into a step with `use`. `drush()` runs a Drush sub-command in its own process, with a fresh memory ceiling and bootstrap and no timeout. Output streams to the deploy log, and a non-zero exit throws an exception that stops the deploy.
+`DrushTrait` provides a `drush()` helper for heavy work, such as migrations, source database imports or bulk reindexing. Compose it into a step with `use`. `drush()` runs a Drush sub-command in its own process, with a fresh memory ceiling and bootstrap and no timeout. Output streams to the deploy log, and a non-zero exit throws an exception that stops the deploy.
+
+The signature is `drush(string $command, array $args = [], array $options = [])`. Pass the options as an array keyed by option name, such as `['limit' => 50]`.
 
 When `drush()` runs a command that builds a Drupal batch, such as `migrate:import` or `search-api:index`, Drush processes the batch across subprocesses that restart as memory fills up. Drush re-enters a `hook_update_N()` that uses `$sandbox` the same way.
 
@@ -117,15 +121,15 @@ When `drush()` runs a command that builds a Drupal batch, such as `migrate:impor
 
 `ExecTrait` provides an `exec()` helper for running a non-Drush program. Compose it into a step with `use`. `exec()` runs the command through Symfony's `Process` and streams its output to the deploy log. A non-zero exit throws an exception that stops the deploy.
 
-The signature is `exec(string $command, array $arguments = [], array $inputs = [], array $env = [], int $timeout = 60, int $idle_timeout = 30)`. For long-running work, pass `0` for either timeout to disable it.
+The signature is `exec(string $command, array $arguments = [], array $inputs = [], array $env = [], int $timeout = 60, int $idle_timeout = 30)`. `$inputs` holds the lines to send to the program's standard input. Both timeouts are in seconds. For long-running work, pass `0` for either timeout to disable it.
 
 #### The environment convention
 
-`EnvironmentTrait` provides an `environment()` helper. Compose it into a step with `use`. `environment()` reads the environment marker, `$settings['environment']`, which the site sets in `settings.php`. To gate a step, compare the value to your environment marker, for example `$this->environment() === 'prod'`. The module hardcodes no project-specific environment names.
+`EnvironmentTrait` provides an `environment()` helper. Compose it into a step with `use`. `environment()` reads the environment marker, `$settings['environment']`, which the site sets in `settings.php`. It returns an empty string when the site sets no marker. To gate a step, compare the value to your environment marker, for example `$this->environment() === 'prod'`. The module hardcodes no project-specific environment names.
 
 #### Read environment variables
 
-`EnvTrait` provides an `env($name, $default)` helper that reads an environment variable your deploy pipeline exports. Compose it into a step with `use`. `ImportMigrationsDeployStep` reads `DRUPAL_MIGRATION_*` variables this way to skip itself and shape the import.
+`EnvTrait` provides an `env($name, $default)` helper that reads an environment variable your deploy pipeline exports. It returns `$default`, an empty string unless you pass one, when the variable is unset. Compose it into a step with `use`. `ImportMigrationsDeployStep` reads `DRUPAL_MIGRATION_*` variables this way to skip itself and shape the import.
 
 `env()` reads a raw shell environment variable. `environment()`, from [the environment convention](#the-environment-convention), reads the Drupal environment marker from `settings.php`.
 
@@ -134,6 +138,7 @@ The signature is `exec(string $command, array $arguments = [], array $inputs = [
 To unit test a step that calls `drush()` or `exec()`, mock that method so no real Drush or process runs. Then assert the command the step would run. Declare the step class without `final`, because PHPUnit can't mock a final class:
 
 ```php
+new Settings(['deploy_steps_example_command' => '/path/to/script']);
 $step = $this->getMockBuilder(RunExternalCommandDeployStep::class)
   ->setConstructorArgs([[], 'run_external_command', []])
   ->onlyMethods(['exec'])
@@ -146,7 +151,8 @@ The `deploy_steps_example` submodule ships a unit test to copy for each of its s
 
 ## 📋 Additional requirements
 
-- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14`, because the module runs its steps from the `deploy:hook` command.
+- [Drush](https://www.drush.org/) `^12.5 || ^13 || ^14`, because the module runs its steps from the `deploy:hook` command. Drush 15 isn't supported.
+- On Drupal 12, the `14.x-dev` branch of Drush, because Drush 13 doesn't support Drupal 12 and Drush 14 has no stable release. To let Composer install the branch, set `minimum-stability` to `dev` and `prefer-stable` to `true` in your site's `composer.json`.
 
 ## 🧰 Recommended modules
 
@@ -184,7 +190,7 @@ The submodule holds these steps:
 | Variable | Default | Effect |
 |---|---|---|
 | `DRUPAL_MIGRATION_SKIP` | `0` | `1` skips the step |
-| `DRUPAL_MIGRATION_IMPORT_LIMIT` | `50` | Sets `--limit`. `0` imports every item. A value that isn't a whole number stops the deploy |
+| `DRUPAL_MIGRATION_IMPORT_LIMIT` | `50` | Sets `--limit`. `0` imports every item, and an empty value uses the default. Any other value that isn't a whole number stops the deploy |
 | `DRUPAL_MIGRATION_UPDATE` | `0` | `1` adds `--update` |
 
 `ImportMigrationsDeployStep` and `ReindexSearchApiDeployStep` show the bulk-work pattern from [Long-running and memory-bound work](#long-running-and-memory-bound-work). `ReindexSearchApiDeployStep` needs `search_api`, which this module's `composer.json` suggests. `ImportMigrationsDeployStep` needs `migrate_tools`, which needs `migrate_plus` to enable:
