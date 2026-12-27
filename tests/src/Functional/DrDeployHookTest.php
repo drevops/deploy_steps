@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Drupal\Tests\deploy_steps\Functional;
 
 use Drupal\Tests\BrowserTestBase;
-use Drush\Doctor\Commands\deploy\DeployHookCommand;
+use Drush\Drush;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
@@ -34,7 +33,8 @@ class DrDeployHookTest extends BrowserTestBase {
    * {@inheritdoc}
    */
   protected function setUp(): void {
-    if (!class_exists(DeployHookCommand::class)) {
+    // Drush versions that have this class add no commands to `dr`.
+    if (class_exists(Drush::class)) {
       $this->markTestSkipped('The installed Drush does not add its commands to dr.');
     }
 
@@ -118,7 +118,7 @@ class DrDeployHookTest extends BrowserTestBase {
    *   The completed process.
    */
   protected function runDeployHook(): Process {
-    $process = new Process([(new PhpExecutableFinder())->find(FALSE), $this->root . '/core/scripts/dr', 'deploy:hook', '--no-interaction'], $this->root, [
+    $process = new Process([PHP_BINARY, $this->root . '/core/scripts/dr', 'deploy:hook', '--no-interaction'], $this->root, [
       'DRUPAL_DEV_SITE_PATH' => $this->siteDirectory,
       'HTTP_USER_AGENT' => drupal_generate_test_ua($this->databasePrefix),
     ]);

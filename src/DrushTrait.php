@@ -48,9 +48,8 @@ trait DrushTrait {
    * @codeCoverageIgnore
    */
   protected function drush(string $command, array $args = [], array $options = []): Process {
-    // Drush 14 can be installed while `dr` runs the deploy. Its container
-    // exists only under the `drush` entry point.
-    if (class_exists(Drush::class) && Drush::hasContainer()) {
+    // Drush 15 has no `drush` entry point and no Drush class.
+    if (class_exists(Drush::class)) {
       $process = Drush::drush(Drush::aliasManager()->getSelf(), $command, $args, $options + Drush::redispatchOptions());
       $process->setTimeout(NULL);
       $process->mustRun($process->showRealtime());
