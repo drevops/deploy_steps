@@ -37,7 +37,8 @@ trait DrushTrait {
    * @param array $args
    *   Positional command arguments.
    * @param array $options
-   *   Command options, e.g. ['limit' => 50].
+   *   Command options, e.g. ['limit' => 50]. The 'uri' option selects the site
+   *   on both entry points.
    *
    * @return \Symfony\Component\Process\Process
    *   The completed process.
@@ -88,6 +89,13 @@ trait DrushTrait {
   protected function drCommandLine(string $root, string $command, array $args, array $options): array {
     $php = (new PhpExecutableFinder())->find(FALSE) ?: PHP_BINARY;
     $command_line = [$php, $root . '/core/scripts/dr', $command, '--no-interaction'];
+
+    // `dr` selects the site with `--url`, and rejects the `--uri` of `drush`.
+    if (isset($options['uri'])) {
+      $options['url'] = $options['uri'];
+    }
+
+    unset($options['uri']);
 
     foreach ($options as $name => $values) {
       foreach (is_array($values) ? $values : [$values] as $value) {
