@@ -90,7 +90,7 @@ trait DrushTrait {
     $command_line = [$php, $root . '/core/scripts/dr', $command, '--no-interaction'];
 
     // `dr` selects the site with `--url`, and rejects the `--uri` of `drush`.
-    if (isset($options['uri'])) {
+    if (isset($options['uri']) && $options['uri'] !== FALSE) {
       $options['url'] = $options['uri'];
     }
 

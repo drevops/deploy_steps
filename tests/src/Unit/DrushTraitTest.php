@@ -54,6 +54,7 @@ class DrushTraitTest extends UnitTestCase {
     yield 'uri becomes url' => [[], ['uri' => 'https://example.com'], ['--url=https://example.com']];
     yield 'uri replaces the default url' => [[], ['uri' => 'https://example.com', 'url' => 'http://localhost/'], ['--url=https://example.com']];
     yield 'empty uri' => [[], ['uri' => NULL, 'url' => 'http://localhost/'], ['--url=http://localhost/']];
+    yield 'disabled uri' => [[], ['uri' => FALSE, 'url' => 'http://localhost/'], ['--url=http://localhost/']];
     yield 'options before arguments' => [['articles'], ['update' => TRUE], ['--update', '--', 'articles']];
   }
 
