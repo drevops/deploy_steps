@@ -144,7 +144,7 @@ To change a file, run `make eject <file>` or `ahoy eject <file>` to copy the too
 - **Matrix testing**:
   - Drupal 11 on PHP 8.3 and 8.5
   - Drupal 12 on PHP 8.5
-  - Drush 15 on Drupal 11 with PHP 8.3 and on Drupal 12 with PHP 8.5. These jobs skip `eddy-provision`, which needs the `drush` command
+  - Drush 13 and 15 on Drupal 11 with PHP 8.3, and Drush 14 and 15 on Drupal 12 with PHP 8.5. The Drush 15 jobs skip `eddy-provision`, which needs the `drush` command. Drush 12 has no job, because it needs Symfony 6 and Drupal 11 ships Symfony 7
 - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch and the major branches. Version tags deploy through the `release` environment, with required reviewers, and the default branch and the `.x` branches through `canary`. Both environments hold the `DEPLOY_*` secrets and allow only the default branch and the major branches, so pull request jobs can't read them
 - **Audit**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
 - **Release notes**: `.github/workflows/draft-release-notes.yml` keeps a draft release with the merged pull requests, through Release Drafter (config at `.github/release-drafter.yml`)

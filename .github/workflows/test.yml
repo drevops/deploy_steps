@@ -173,6 +173,21 @@ jobs:
             php-bound: max
             stability: canary
 
+          # Drush 12 needs Symfony 6, which no supported Drupal version allows.
+          - name: test-php-min-d11-drush13
+            drupal-major: 11
+            drupal-version: 11
+            php-version: 8.3
+            php-bound: min
+            drush-version: 13
+
+          - name: test-php-min-d12-drush14
+            drupal-major: 12
+            drupal-version: 12
+            php-version: 8.5
+            php-bound: min
+            drush-version: 14
+
           - name: test-php-min-d11-drush15
             drupal-major: 11
             drupal-version: 11
@@ -265,7 +280,7 @@ jobs:
       # The tooling provisions with the 'drush' entry point, which Drush 15 does
       # not have. The tests install their own sites.
       - name: Provision site
-        if: ${{ !matrix.drush-version }}
+        if: ${{ matrix.drush-version != 15 }}
         run: vendor/bin/eddy-provision
 
       # 'phpunit.xml' always configures the coverage reports, which fail the run
