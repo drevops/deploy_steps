@@ -115,7 +115,7 @@ A module can declare any number of steps. Each step is its own plugin with its o
 
 The signature is `drush(string $command, array $args = [], array $options = [])`. Pass the options as an array keyed by option name, such as `['limit' => 50]`.
 
-When `drush()` runs a command that builds a Drupal batch, such as `migrate:import` or `search-api:index`, Drush processes the batch across subprocesses that restart as memory fills up. Drush re-enters a `hook_update_N()` that uses `$sandbox` the same way.
+When `drush()` runs a command that builds a Drupal batch, such as `search-api:index`, Drush processes the batch across subprocesses that restart as memory fills up. Drush re-enters a `hook_update_N()` that uses `$sandbox` the same way.
 
 #### Run an external command
 
@@ -147,7 +147,7 @@ $step->expects($this->once())->method('exec')->with('/path/to/script');
 $step->run();
 ```
 
-The `deploy_steps_example` submodule ships a unit test to copy for each of its steps: `ImportMigrationsDeployStepTest`, `ReindexSearchApiDeployStepTest` and `RunExternalCommandDeployStepTest`.
+The source repository holds a [unit test to copy](https://github.com/drevops/deploy_steps/tree/1.x/modules/deploy_steps_example/tests/src/Unit) for each step of the `deploy_steps_example` submodule: `ImportMigrationsDeployStepTest`, `ReindexSearchApiDeployStepTest` and `RunExternalCommandDeployStepTest`. The release archives leave the tests out.
 
 ## 📋 Additional requirements
 
