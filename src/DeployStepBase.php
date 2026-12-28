@@ -97,7 +97,7 @@ abstract class DeployStepBase extends PluginBase implements DeployStepInterface,
    * Reads a value from the plugin definition, falling back to a default.
    *
    * The plugin definition is an array for discovered plugins but may be an
-   * object for other plugin types, so the array access is guarded in one place.
+   * object for other plugin types, so this method guards the array access.
    *
    * @param string $key
    *   The plugin definition key to read.
