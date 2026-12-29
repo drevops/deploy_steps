@@ -173,7 +173,36 @@ jobs:
             php-bound: max
             stability: canary
 
-    name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}
+          # Drush 12 needs Symfony 6, which no supported Drupal version allows.
+          - name: test-php-min-d11-drush13
+            drupal-major: 11
+            drupal-version: 11
+            php-version: 8.3
+            php-bound: min
+            drush-version: 13
+
+          - name: test-php-min-d12-drush14
+            drupal-major: 12
+            drupal-version: 12
+            php-version: 8.5
+            php-bound: min
+            drush-version: 14
+
+          - name: test-php-min-d11-drush15
+            drupal-major: 11
+            drupal-version: 11
+            php-version: 8.3
+            php-bound: min
+            drush-version: 15
+
+          - name: test-php-min-d12-drush15
+            drupal-major: 12
+            drupal-version: 12
+            php-version: 8.5
+            php-bound: min
+            drush-version: 15
+
+    name: Test Drupal ${{ matrix.drupal-major }} ${{ matrix.stability || 'stable' }}, PHP ${{ matrix.php-version }} ${{ matrix.php-bound }}${{ matrix.drush-version && format(', Drush {0}', matrix.drush-version) || '' }}
 
     env:
       DRUPAL_VERSION: ${{ matrix.drupal-version }}
@@ -223,6 +252,16 @@ jobs:
           key: ${{ runner.os }}-composer-${{ matrix.name }}-${{ steps.composer-cache.outputs.month }}-${{ hashFiles('composer.json', 'scripts/eddy-tooling') }}
           restore-keys: ${{ runner.os }}-composer-${{ matrix.name }}-
 
+      # The tooling requires a Drush version that has the 'drush' entry point. The
+      # FALSE value removes that requirement from the build.
+      - name: Require the Drush version
+        if: ${{ matrix.drush-version }}
+        run: |
+          echo '{"require-dev": {"drush/drush": false}}' > composer.dev.json
+          composer require --no-update "drush/drush:^${DRUSH_VERSION}"
+        env:
+          DRUSH_VERSION: ${{ matrix.drush-version }}
+
       - name: Install the tooling
         run: ./scripts/eddy-tooling
         env:
@@ -238,7 +277,10 @@ jobs:
         env:
           WEBSERVER_HOST: 0.0.0.0
 
+      # The tooling provisions with the 'drush' entry point, which Drush 15 does
+      # not have. The tests install their own sites.
       - name: Provision site
+        if: ${{ matrix.drush-version != 15 }}
         run: vendor/bin/eddy-provision
 
       # 'phpunit.xml' always configures the coverage reports, which fail the run

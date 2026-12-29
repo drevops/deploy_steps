@@ -107,6 +107,26 @@ The build resolves its dependencies for 1 PHP version: the `config.platform.php`
 
 Every other dependency installs its most stable release that supports that core and that PHP version. It installs a pre-release or a development branch only when no stable release fits. The build output lists every dependency from a development branch.
 
+### Drush 15
+
+The tooling installs a Drush version earlier than 15, because its `provision`, `login` and `drush` commands call the `drush` command that Drush 15 drops. To test the module on Drush 15:
+
+1. Create a `composer.dev.json` in the project root that removes the tooling's Drush requirement:
+
+   ```json
+   {
+       "require-dev": {
+           "drush/drush": false
+       }
+   }
+   ```
+
+2. Set the `drush/drush` constraint in `composer.json` to `^15`.
+3. Run `make assemble` or `ahoy assemble`.
+4. Run `make test` or `ahoy test`. The tests install their own sites, so they need no `provision`.
+
+Undo the changes to both files before you commit.
+
 ### Patching dependencies
 
 The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.json`, or of a `composer.dev.json` in the project root. Keep local patch files in the `patches` directory and reference them by their path:

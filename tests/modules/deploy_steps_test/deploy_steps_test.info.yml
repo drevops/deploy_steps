@@ -1,0 +1,7 @@
+name: 'Deploy Steps test'
+type: module
+description: 'Provides deploy steps and a deploy hook for tests.'
+package: Testing
+core_version_requirement: ^11.4 || ^12
+dependencies:
+  - deploy_steps:deploy_steps

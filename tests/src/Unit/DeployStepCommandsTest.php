@@ -16,6 +16,7 @@ use Drupal\deploy_steps\Drush\Commands\DeployStepCommands;
 use Drupal\deploy_steps\DeployStepInterface;
 use Drupal\deploy_steps\DeployStepRunner;
 use Drupal\Tests\UnitTestCase;
+use Drush\Commands\DrushCommands;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -26,6 +27,17 @@ use Symfony\Component\Console\Output\BufferedOutput;
  */
 #[Group('DeployStep')]
 class DeployStepCommandsTest extends UnitTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+
+    if (!class_exists(DrushCommands::class)) {
+      $this->markTestSkipped('The installed Drush does not run annotated commands.');
+    }
+  }
 
   /**
    * Tests that the pre-command hook runs the PRE phase.
@@ -44,26 +56,27 @@ class DeployStepCommandsTest extends UnitTestCase {
    * @dataProvider dataProviderPostHookRunsPostPhase
    */
   #[DataProvider('dataProviderPostHookRunsPostPhase')]
-  public function testPostHookRunsPostPhase(mixed $result, bool $expected): void {
+  public function testPostHookRunsPostPhase(\Closure $result, bool $expected): void {
     $runner = $this->createMock(DeployStepRunner::class);
     $runner->expects($expected ? $this->once() : $this->never())->method('run')->with(DeployStepInterface::PHASE_POST);
 
     $commands = new DeployStepCommands($runner);
-    $commands->runPostDeploySteps($result, $this->createStub(CommandData::class));
+    $commands->runPostDeploySteps($result(), $this->createStub(CommandData::class));
   }
 
   /**
    * Data provider for testPostHookRunsPostPhase().
    */
   public static function dataProviderPostHookRunsPostPhase(): \Iterator {
-    yield 'no result' => [NULL, TRUE];
-    yield 'exit code 0' => [0, TRUE];
-    yield 'exit code 1' => [1, FALSE];
-    yield 'exit code 2' => [2, FALSE];
-    yield 'command error' => [new CommandError('Failed.'), FALSE];
-    yield 'command error with exit code 3' => [new CommandError('Failed.', 3), FALSE];
-    yield 'string output' => ['Done.', TRUE];
-    yield 'array output' => [['done' => TRUE], TRUE];
+    // The closures delay loading CommandError, which Drush 15 does not install.
+    yield 'no result' => [static fn(): null => NULL, TRUE];
+    yield 'exit code 0' => [static fn(): int => 0, TRUE];
+    yield 'exit code 1' => [static fn(): int => 1, FALSE];
+    yield 'exit code 2' => [static fn(): int => 2, FALSE];
+    yield 'command error' => [static fn(): CommandError => new CommandError('Failed.'), FALSE];
+    yield 'command error with exit code 3' => [static fn(): CommandError => new CommandError('Failed.', 3), FALSE];
+    yield 'string output' => [static fn(): string => 'Done.', TRUE];
+    yield 'array output' => [static fn(): array => ['done' => TRUE], TRUE];
   }
 
   /**

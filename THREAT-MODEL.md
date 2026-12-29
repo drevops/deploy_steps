@@ -3,9 +3,9 @@
 
 ## System
 
-Deploy Steps (`drupal/deploy_steps`) is a Drupal module for Drupal `^11.4 || ^12` on PHP 8.3 and later. It runs the deploy step plugins of every enabled module on every `drush deploy:hook`, with Drush `^12.5 || ^13 || ^14`.
+Deploy Steps (`drupal/deploy_steps`) is a Drupal module for Drupal `^11.4 || ^12` on PHP 8.3 and later. It runs the deploy step plugins of every enabled module on every `deploy:hook`, with Drush `^12.5 || ^13 || ^14 || ^15`.
 
-It has no routes, forms, permissions or settings page. Its only entry points are the Drush command hooks in `src/Drush/Commands/DeployStepCommands.php` and the Console event listener in `src/Drush/Listeners/DeployStepListener.php`, so it runs only inside a Drush CLI process.
+It has no routes, forms, permissions or settings page. Its only entry points are the Drush command hooks in `src/Drush/Commands/DeployStepCommands.php`, the Console event listener in `src/Drush/Listeners/DeployStepListener.php` and the Console event subscriber in `src/EventSubscriber/DeployStepSubscriber.php`, so it runs only inside a CLI process of `drush` or of `dr`, the command line of Drupal core.
 
 Sites run it during their deploys on their own hosts, production included, with the site's database credentials and file system access (assumed).
 
@@ -18,7 +18,7 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 - P1 Fork contributor: anyone with a GitHub account who opens a pull request from a fork against a `[0-9]+.x` branch. Controls: every file in the pull request head, including `scripts/eddy-tooling`, `composer.json`, the tests and the workflow files, plus the branch name and the pull request metadata. Trusted for: nothing.
 - P2 Upstream supplier: the authors of the GitHub Actions, the `drevops/eddy-tooling` package, the Semgrep image, Drupal core, Drush and Symfony. Controls: the code that the CI jobs and the module run. Trusted for: the release that a commit SHA pin, an image digest or a version constraint selects, such as `~1.6.2` in `scripts/.eddy-tooling-version`.
 - P3 Collaborator with write access: pushes branches to the base repository and opens same-repository pull requests. Controls: branch names and branch content. Through merges, it also controls the content of the default branch and the major branches. Trusted for: changes that pass the required checks of the default branch ruleset and a maintainer's review (assumed).
-- P4 Deploy pipeline operator: the CI system or person that runs `drush deploy` or `drush deploy:hook` on a site. Controls: the process environment that `EnvTrait::env()` reads, including the `DRUPAL_MIGRATION_*` variables. It also controls the site alias and the global options that `DrushTrait::drush()` passes on through `Drush::redispatchOptions()`. Trusted for: running the deploy with the site's full privileges (assumed).
+- P4 Deploy pipeline operator: the CI system or person that runs `deploy` or `deploy:hook` on a site, with `drush` or `dr`. Controls: the process environment that `EnvTrait::env()` reads, including the `DRUPAL_MIGRATION_*` variables. It also controls the site alias and the global options that `DrushTrait::drush()` passes on through `Drush::redispatchOptions()`, and under `dr` the `--url` option. Trusted for: running the deploy with the site's full privileges (assumed).
 - P5 Site developer: writes `settings.php` and the code of the modules that a site enables. Controls: `$settings['environment']`, `$settings['deploy_steps_example_command']`, every `DeployStep` plugin class and every `hook_deploy_step_info_alter()` implementation. Trusted for: arbitrary code execution at deploy time.
 - P6 Maintainer: holds the maintain or admin role on the repository. Controls: version tags, which the `tags` ruleset lets only these roles create, move or delete; approvals in the `release` environment; the deploy secrets and the `DEPLOY_*` repository variables. Trusted for: everything that ships.
 
@@ -46,20 +46,20 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 - V1 A finding names the principal, the input that principal controls, and each step from the entry point to the sink, with file and symbol (assumed).
 - V2 A module finding in S1 to S4 shows an input that a principal less trusted than P5 controls. Plugin code and `settings.php` already run with the site's privileges (assumed).
 - V3 A CI finding in S5 or S6 names the triggering event: a fork pull request, a same-repository pull request, a branch push, a tag push or `workflow_run`. It also names the job with its `permissions` and secrets, then the step that runs the controlled input (assumed).
-- V4 Check S1 to S4 with `make test-unit` and `make test-kernel`, or `ahoy test-unit` and `ahoy test-kernel`. `tests/src/Unit/DeployStepCommandsTest.php`, `tests/src/Unit/DeployStepListenerTest.php` and `tests/src/Unit/DeployStepRunnerTest.php` cover the phase gating, and `modules/deploy_steps_example/tests/src/Unit/` covers the `skip()` and the command of each example step.
+- V4 Check S1 to S4 with `make test-unit` and `make test-kernel`, or `ahoy test-unit` and `ahoy test-kernel`. `tests/src/Unit/DeployStepCommandsTest.php`, `tests/src/Unit/DeployStepListenerTest.php`, `tests/src/Unit/DeployStepSubscriberTest.php` and `tests/src/Unit/DeployStepRunnerTest.php` cover the phase gating, `tests/src/Functional/DrDeployHookTest.php` runs a real `dr deploy:hook`, and `modules/deploy_steps_example/tests/src/Unit/` covers the `skip()` and the command of each example step.
 - V5 The repository has no harness for the workflows, so a CI finding cites the workflow lines and the GitHub documentation of the event behavior that it relies on.
 
 ## Surfaces
 
 ### S1 Drush deploy:hook integration
 
-- paths: `src/Drush/**`, `src/DeployStepRunner.php`, `deploy_steps.services.yml`
+- paths: `src/Drush/**`, `src/EventSubscriber/**`, `src/ConsoleDeployHookTrait.php`, `src/DeployStepRunner.php`, `deploy_steps.services.yml`
 - reached by: P4
 - input: the `deploy:hook` command that Drush runs, and its result or exit code
 - invariants:
-  - I1 Post-phase steps run only when `deploy:hook` succeeded. On Drush 12 and 13, a non-zero `ExitCodeInterface` or integer result skips them. On Drush 14, a non-zero Console exit code or an interrupting signal skips them. Enforced: `src/Drush/Commands/DeployStepCommands.php` `runPostDeploySteps()`, `isFailure()`; `src/Drush/Listeners/DeployStepListener.php` `runPostDeploySteps()`.
-  - I2 Each phase runs at most once per `deploy:hook`, because the listener ignores an `AnnotatedCommand`, which the command hooks already cover. Enforced: `src/Drush/Listeners/DeployStepListener.php` `isConsoleDeployHook()`.
-  - I3 The phases run only around a command named exactly `deploy:hook`. Enforced: the `target: 'deploy:hook'` hook attributes in `src/Drush/Commands/DeployStepCommands.php`; `src/Drush/Listeners/DeployStepListener.php` `isConsoleDeployHook()`.
+  - I1 Post-phase steps run only when `deploy:hook` succeeded. On Drush 12 and 13, a non-zero `ExitCodeInterface` or integer result skips them. On Drush 14 and 15, a non-zero Console exit code or an interrupting signal skips them. Enforced: `src/Drush/Commands/DeployStepCommands.php` `runPostDeploySteps()`, `isFailure()`; `src/ConsoleDeployHookTrait.php` `runPostDeploySteps()`.
+  - I2 Each phase runs at most once per `deploy:hook`, because the listener ignores an `AnnotatedCommand`, which the command hooks already cover. `drush` dispatches Console events only through its own dispatcher and `dr` only through Drupal's, so the listener and the subscriber never both run. Enforced: `src/ConsoleDeployHookTrait.php` `isConsoleDeployHook()`; the `event_subscriber` tag in `deploy_steps.services.yml`.
+  - I3 The phases run only around a command named exactly `deploy:hook`. Enforced: the `target: 'deploy:hook'` hook attributes in `src/Drush/Commands/DeployStepCommands.php`; `src/ConsoleDeployHookTrait.php` `isConsoleDeployHook()`.
   - I4 The runner catches no exception from `skip()` or `run()`, so a failing step stops the deploy and no later step of the phase runs. Enforced: `src/DeployStepRunner.php` `runPhase()`; `tests/src/Unit/DeployStepRunnerTest.php` `testStepFailureAborts()`.
   - I5 Step labels and skip reasons enter the log as placeholder values, never as the message. Enforced: `src/DeployStepRunner.php` `runPhase()`.
 - sinks: `DeployStepInterface::run()` of every discovered step; the `deploy_steps` logger channel
@@ -82,10 +82,10 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 - input: `$command`, `$arguments`, `$inputs` and `$env` of `ExecTrait::exec()`; `$command`, `$args` and `$options` of `DrushTrait::drush()`; the variable that `EnvTrait::env()` reads; the `environment` setting that `EnvironmentTrait::environment()` reads
 - invariants:
   - I9 `exec()` passes the program and each argument as separate elements of an argument list, so no shell parses them. Enforced: `src/ExecTrait.php` `exec()` (`new Process($command_line, ...)`).
-  - I10 `drush()` runs the sub-command against the current site alias. Enforced: `src/DrushTrait.php` `drush()` (`Drush::aliasManager()->getSelf()`).
+  - I10 `drush()` runs the sub-command against the current site: the current site alias under `drush`, and the Drupal root and URL of the current request under `dr`. Under `dr`, it passes each argument as a separate list element after `--`, so no shell parses it and it can't become an option. Enforced: `src/DrushTrait.php` `drush()` (`Drush::aliasManager()->getSelf()`), `drCommandLine()`.
   - I11 A non-zero exit of the subprocess throws and stops the deploy. Enforced: `src/ExecTrait.php` `exec()` and `src/DrushTrait.php` `drush()` (`mustRun()`).
   - I12 `environment()` reads only `$settings['environment']`, never a process environment variable. Enforced: `src/EnvironmentTrait.php` `environment()`.
-- sinks: Symfony `Process` for external programs; Drush `SiteProcess` for Drush sub-commands; standard output, which the deploy log captures
+- sinks: Symfony `Process` for external programs; Drush `SiteProcess`, or Symfony `Process` under `dr`, for Drush sub-commands; standard output, which the deploy log captures
 
 ### S4 Example submodule
 

@@ -9,3 +9,8 @@ services:
 
   Drupal\deploy_steps\DeployStepRunner:
     arguments: ['@plugin.manager.deploy_step', '@logger.channel.deploy_steps']
+
+  Drupal\deploy_steps\EventSubscriber\DeployStepSubscriber:
+    arguments: ['@kernel']
+    tags:
+      - { name: event_subscriber }
