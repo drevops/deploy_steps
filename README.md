@@ -194,10 +194,10 @@ The submodule holds these steps:
 | Variable | Default | Effect |
 |---|---|---|
 | `DRUPAL_MIGRATION_SKIP` | `0` | `1` skips the step |
-| `DRUPAL_MIGRATION_IMPORT_LIMIT` | `50` | Sets `--limit`. `0` imports every item, and an empty value uses the default. Any other value that isn't a whole number stops the deploy |
+| `DRUPAL_MIGRATION_IMPORT_LIMIT` | `50` | Sets `--limit`, the number of items to process in each migration. `0` imports every item, and an empty value uses the default. Any other value that isn't a whole number stops the deploy |
 | `DRUPAL_MIGRATION_UPDATE` | `0` | `1` adds `--update` |
 
-`ImportMigrationsDeployStep` and `ReindexSearchApiDeployStep` show the bulk-work pattern from [Long-running and memory-bound work](#long-running-and-memory-bound-work). `ReindexSearchApiDeployStep` needs `search_api`, which this module's `composer.json` suggests. `ImportMigrationsDeployStep` needs `migrate_tools`, which needs `migrate_plus` to enable:
+`ImportMigrationsDeployStep` and `ReindexSearchApiDeployStep` show the bulk-work pattern from [Long-running and memory-bound work](#long-running-and-memory-bound-work). `ReindexSearchApiDeployStep` needs `search_api`, which this module's `composer.json` suggests. `ImportMigrationsDeployStep` needs `migrate_tools`. Enable `migrate_plus` too, because `migrate_tools` ignores `--limit` without it. To add the modules to your site:
 
 ```bash
 composer require drupal/search_api

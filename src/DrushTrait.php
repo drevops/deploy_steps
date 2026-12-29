@@ -25,9 +25,9 @@ trait DrushTrait {
    * disabled, and a non-zero exit throws and aborts the deploy.
    *
    * The invoked command owns memory and timeout safety. Drush processes a
-   * command that builds a Drupal batch, such as migrate:import or
-   * search-api:index, across subprocesses that restart as memory fills up. A
-   * sandboxed hook_update_N() is re-entered the same way.
+   * command that builds a Drupal batch, such as search-api:index, across
+   * subprocesses that restart as memory fills up. A sandboxed hook_update_N()
+   * is re-entered the same way.
    *
    * The sub-command runs on the entry point of the deploy: `drush`, or the `dr`
    * command line of Drupal core that Drush 15 adds its commands to.

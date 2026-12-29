@@ -14,9 +14,9 @@ use Drupal\deploy_steps\EnvTrait;
 /**
  * Imports migrations on every deploy by redispatching `migrate:import`.
  *
- * Demonstrates the bulk-work pattern. `migrate:import` builds a Drupal batch
- * that Drush processes across restarting `batch:process` subprocesses, so a
- * large import stays within memory bounds.
+ * Demonstrates the bulk-work pattern. `migrate:import` runs in its own process
+ * with its own memory ceiling. The step passes no `--batch-size`, so the
+ * command builds no Drupal batch and the whole import runs in that process.
  *
  * Also demonstrates deploy-time configuration read from the environment
  * variables a deploy pipeline exports. `DRUPAL_MIGRATION_SKIP=1` skips the
@@ -42,7 +42,6 @@ class ImportMigrationsDeployStep extends DeployStepBase {
       return 'DRUPAL_MIGRATION_SKIP is set';
     }
 
-    // `migrate:import` is provided by the migrate_tools module.
     return $this->moduleHandler->moduleExists('migrate_tools') ? NULL : 'migrate_tools module is not enabled';
   }
 
@@ -62,7 +61,7 @@ class ImportMigrationsDeployStep extends DeployStepBase {
       throw new \InvalidArgumentException(sprintf('DRUPAL_MIGRATION_IMPORT_LIMIT must be a whole number, 0 or greater, but it is "%s".', $limit));
     }
 
-    // A limit of 0 imports everything; any positive value caps the batch.
+    // A limit of 0 imports everything; a positive value caps each migration.
     $limit = (int) $limit;
 
     if ($limit > 0) {
