@@ -20,6 +20,11 @@ use Drupal\deploy_steps\Attribute\DeployStep;
 class DeployStepManager extends DefaultPluginManager {
 
   /**
+   * The valid phases, in run order.
+   */
+  public const array PHASES = [DeployStepInterface::PHASE_PRE, DeployStepInterface::PHASE_POST];
+
+  /**
    * Constructs a DeployStepManager object.
    *
    * @param \Traversable<string, string> $namespaces
@@ -74,6 +79,32 @@ class DeployStepManager extends DefaultPluginManager {
     uasort($steps, static fn(DeployStepInterface $a, DeployStepInterface $b): int => $a->getWeight() <=> $b->getWeight());
 
     return $steps;
+  }
+
+  /**
+   * Returns the phase of each step whose phase is not a valid one.
+   *
+   * A step that inherits ::getPhase() from DeployStepBase is not created: its
+   * phase comes from its definition.
+   *
+   * @return array<string, string>
+   *   The invalid phases, keyed by plugin ID.
+   */
+  public function getInvalidPhases(): array {
+    $invalid = [];
+    foreach ($this->getDefinitions() as $id => $definition) {
+      $instance = $this->hasOwnPhase($definition) ? $this->createInstance($id) : NULL;
+      $phase = $instance instanceof DeployStepInterface ? $instance->getPhase() : ($definition['phase'] ?? DeployStepInterface::PHASE_POST);
+
+      if (in_array($phase, self::PHASES, TRUE)) {
+        continue;
+      }
+
+      // An alter hook can set a phase of any type.
+      $invalid[$id] = is_scalar($phase) ? (string) $phase : get_debug_type($phase);
+    }
+
+    return $invalid;
   }
 
   /**

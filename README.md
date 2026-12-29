@@ -104,7 +104,7 @@ final class RebuildSearchIndex extends DeployStepBase {
 - **`id`** is the plugin ID. It's the only required argument of the attribute.
 - **`label`** names the step in the deploy log. It defaults to the plugin ID.
 - **`weight`** sets the run order within the phase. Lower weights run first, and the default is `0`.
-- **`phase`** sets when the step runs: `PHASE_PRE` before the `deploy:hook` body, or `PHASE_POST` after it. `PHASE_POST` is the default.
+- **`phase`** sets when the step runs: `PHASE_PRE` before the `deploy:hook` body, or `PHASE_POST` after it. `PHASE_POST` is the default. A step with any other phase doesn't run, and each deploy logs a warning with the step's plugin ID.
 - **`skip()`** returns `NULL` to run the step, or a *reason* to skip it. The deploy log shows the reason, so every skip is explained. [The environment convention](#the-environment-convention) covers the common case of skipping by environment.
 - **`run()`** is the step. It must be idempotent. Throw an exception to stop the deploy.
 - Every step gets the common services injected: `$this->moduleHandler`, `$this->state`, `$this->entityTypeManager` and `$this->configFactory`. For any other service, override `create()`, call `parent::create()` and assign the service to a property.
