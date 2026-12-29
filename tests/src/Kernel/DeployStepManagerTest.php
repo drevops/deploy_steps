@@ -56,39 +56,56 @@ class DeployStepManagerTest extends KernelTestBase {
   public static function dataProviderGetSortedSteps(): array {
     $pre = DeployStepInterface::PHASE_PRE;
     $post = DeployStepInterface::PHASE_POST;
+    $overridden = ['phase_override', 'phase_trait', 'phase_inherited', 'phase_direct'];
 
     return [
       'overridden phase and weight' => [
         ['plain_first' => [], 'plain_second' => []],
-        ['phase_override'],
+        $overridden,
         ['plain_first', 'plain_second', 'weight_override'],
       ],
       'equal weights in the reverse definition order' => [
         ['plain_second' => [], 'plain_first' => []],
-        ['phase_override'],
+        $overridden,
         ['plain_second', 'plain_first', 'weight_override'],
       ],
       'altered phase without an override' => [
         ['phase_override' => [], 'plain_first' => ['phase' => $pre]],
-        ['phase_override', 'plain_first'],
+        ['phase_override', 'plain_first', 'phase_trait', 'phase_inherited', 'phase_direct'],
         ['plain_second', 'weight_override'],
       ],
       'altered weight without an override' => [
         ['plain_first' => ['weight' => 20], 'plain_second' => []],
-        ['phase_override'],
+        $overridden,
         ['plain_second', 'weight_override', 'plain_first'],
       ],
       'altered phase and weight with an override' => [
         ['plain_first' => [], 'plain_second' => [], 'phase_override' => ['phase' => $post], 'weight_override' => ['weight' => -20]],
-        ['phase_override'],
+        $overridden,
         ['plain_first', 'plain_second', 'weight_override'],
       ],
       'definition without a phase and a weight' => [
         ['plain_first' => ['phase' => NULL, 'weight' => NULL], 'plain_second' => ['weight' => -1]],
-        ['phase_override'],
+        $overridden,
         ['plain_second', 'plain_first', 'weight_override'],
       ],
     ];
+  }
+
+  /**
+   * Tests that a step without a phase override is created only in its phase.
+   */
+  public function testGetSortedStepsCreatesStepsOfPhase(): void {
+    $state = $this->container->get('state');
+    $state->set('deploy_steps_order_test.changes', ['phase_override' => [], 'plain_first' => [], 'plain_second' => ['phase' => DeployStepInterface::PHASE_PRE]]);
+    $manager = $this->container->get('plugin.manager.deploy_step');
+
+    $manager->getSortedSteps(DeployStepInterface::PHASE_PRE);
+    $this->assertSame(['phase_override', 'plain_second'], $state->get('deploy_steps_order_test.created'));
+
+    $state->delete('deploy_steps_order_test.created');
+    $manager->getSortedSteps(DeployStepInterface::PHASE_POST);
+    $this->assertSame(['phase_override', 'plain_first'], $state->get('deploy_steps_order_test.created'));
   }
 
   /**

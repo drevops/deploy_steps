@@ -40,9 +40,12 @@ class DeployStepManager extends DefaultPluginManager {
   /**
    * Returns deploy step instances for a phase, ordered by ascending weight.
    *
-   * The phase and weight come from DeployStepInterface::getPhase() and
-   * ::getWeight(), so each call creates every step, whatever its phase. Steps
-   * of equal weight keep the order of their definitions.
+   * A step that inherits ::getPhase() from DeployStepBase is created only for
+   * the phase of its definition. A step with its own ::getPhase() is created in
+   * both phases, because only the instance can return its phase.
+   *
+   * Steps are ordered by ::getWeight(). Steps of equal weight keep the order of
+   * their definitions.
    *
    * @param string $phase
    *   The phase to filter by: DeployStepInterface::PHASE_PRE or ::PHASE_POST.
@@ -52,17 +55,47 @@ class DeployStepManager extends DefaultPluginManager {
    */
   public function getSortedSteps(string $phase): array {
     $steps = [];
-    foreach (array_keys($this->getDefinitions()) as $id) {
+    foreach ($this->getDefinitions() as $id => $definition) {
+      $has_own_phase = $this->hasOwnPhase($definition);
+
+      if (!$has_own_phase && ($definition['phase'] ?? DeployStepInterface::PHASE_POST) !== $phase) {
+        continue;
+      }
+
       $instance = $this->createInstance($id);
 
-      if ($instance instanceof DeployStepInterface && $instance->getPhase() === $phase) {
-        $steps[$id] = $instance;
+      if (!$instance instanceof DeployStepInterface || ($has_own_phase && $instance->getPhase() !== $phase)) {
+        continue;
       }
+
+      $steps[$id] = $instance;
     }
 
     uasort($steps, static fn(DeployStepInterface $a, DeployStepInterface $b): int => $a->getWeight() <=> $b->getWeight());
 
     return $steps;
+  }
+
+  /**
+   * Checks whether a step class has a ::getPhase() other than the base one.
+   *
+   * @param array $definition
+   *   The plugin definition.
+   *
+   * @return bool
+   *   FALSE if the class inherits ::getPhase() from DeployStepBase, TRUE
+   *   otherwise.
+   */
+  protected function hasOwnPhase(array $definition): bool {
+    $class = $definition['class'] ?? '';
+
+    if (!is_subclass_of($class, DeployStepBase::class)) {
+      return TRUE;
+    }
+
+    // PHP reports the class that uses a trait as the declaring class of the
+    // trait's methods.
+    return (new \ReflectionMethod($class, 'getPhase'))->getDeclaringClass()->getName() !== DeployStepBase::class;
   }
 
 }

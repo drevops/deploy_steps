@@ -8,6 +8,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\deploy_steps\Attribute\DeployStep;
 use Drupal\deploy_steps\DeployStepBase;
 use Drupal\deploy_steps\DeployStepInterface;
+use Drupal\deploy_steps_order_test\CreationRecorderTrait;
 
 /**
  * Overrides the phase of its attribute.
@@ -18,6 +19,8 @@ use Drupal\deploy_steps\DeployStepInterface;
   phase: DeployStepInterface::PHASE_POST,
 )]
 final class PhaseOverrideDeployStep extends DeployStepBase {
+
+  use CreationRecorderTrait;
 
   /**
    * {@inheritdoc}
