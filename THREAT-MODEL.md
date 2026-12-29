@@ -68,11 +68,11 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 
 - paths: `src/DeployStepManager.php`, `src/DeployStepBase.php`, `src/DeployStepInterface.php`, `src/Attribute/*.php`
 - reached by: P5
-- input: the `DeployStep` attributes (`id`, `label`, `weight`, `phase`) of the classes in the `Plugin/DeployStep` namespace of each enabled module, and the `hook_deploy_step_info_alter()` implementations
+- input: the `DeployStep` attributes (`id`, `label`, `weight`, `phase`) of the classes in the `Plugin/DeployStep` namespace of each enabled module, the `getWeight()` and `getPhase()` overrides of those classes, and the `hook_deploy_step_info_alter()` implementations
 - invariants:
   - I6 Discovery reads only the `Plugin/DeployStep` namespace of the container's module namespaces, which list the enabled modules. Enforced: `src/DeployStepManager.php` `__construct()`.
   - I7 Only an instance of `DeployStepInterface` runs. Enforced: `src/DeployStepManager.php` `getSortedSteps()`.
-  - I8 A definition without a phase runs in the post phase, so it runs only after the deploy hooks succeed. Enforced: `src/DeployStepManager.php` `getSortedSteps()`; `src/DeployStepBase.php` `getPhase()`.
+  - I8 A step that extends `DeployStepBase`, has no phase in its definition and doesn't override `getPhase()` runs in the post phase, so it runs only after the deploy hooks succeed. Enforced: `src/DeployStepManager.php` `getSortedSteps()`, `hasOwnPhase()`.
 - sinks: `DeployStepManager::createInstance()`; the `deploy_step_plugins` cache
 
 ### S3 Step helper API

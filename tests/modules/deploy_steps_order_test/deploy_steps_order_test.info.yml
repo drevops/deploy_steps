@@ -1,0 +1,7 @@
+name: 'Deploy Steps order test'
+type: module
+description: 'Provides deploy steps that override their phase or weight.'
+package: Testing
+core_version_requirement: ^11.4 || ^12
+dependencies:
+  - deploy_steps:deploy_steps
