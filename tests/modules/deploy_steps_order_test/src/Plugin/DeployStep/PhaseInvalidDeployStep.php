@@ -9,7 +9,7 @@ use Drupal\deploy_steps\Attribute\DeployStep;
 use Drupal\deploy_steps\DeployStepBase;
 
 /**
- * Overrides the phase of its attribute with an invalid one.
+ * Has an invalid phase of its own and a label that fails.
  */
 #[DeployStep(
   id: 'phase_invalid',
@@ -28,7 +28,7 @@ final class PhaseInvalidDeployStep extends DeployStepBase {
    * {@inheritdoc}
    */
   public function label(): string {
-    return 'Own label';
+    throw new \LogicException('The label is not available.');
   }
 
   /**

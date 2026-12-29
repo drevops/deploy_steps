@@ -73,12 +73,15 @@ class DeployStepRunner {
 
   /**
    * Logs a warning for each step that has an invalid phase.
+   *
+   * The warning has the plugin ID instead of the label, because reading a label
+   * can fail and would then stop the deploy.
    */
   protected function warnInvalidPhases(): void {
-    foreach ($this->manager->getInvalidPhases() as $step) {
-      $this->logger->warning('Deploy step "@label" does not run, because its phase "@phase" is invalid. Valid phases: @valid_phases.', [
-        '@label' => $step['label'],
-        '@phase' => $step['phase'],
+    foreach ($this->manager->getInvalidPhases() as $id => $phase) {
+      $this->logger->warning('Deploy step "@id" does not run, because its phase "@phase" is invalid. Valid phases: @valid_phases.', [
+        '@id' => $id,
+        '@phase' => $phase,
         '@valid_phases' => implode(', ', DeployStepManager::PHASES),
       ]);
     }

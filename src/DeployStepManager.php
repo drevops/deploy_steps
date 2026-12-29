@@ -82,30 +82,26 @@ class DeployStepManager extends DefaultPluginManager {
   }
 
   /**
-   * Returns the label and phase of each step whose phase is not a valid one.
+   * Returns the phase of each step whose phase is not a valid one.
    *
    * A step that inherits ::getPhase() from DeployStepBase is not created: its
-   * label and phase come from its definition.
+   * phase comes from its definition.
    *
-   * @return array<string, array{label: string, phase: string}>
-   *   The label and the invalid phase of each step, keyed by plugin ID.
+   * @return array<string, string>
+   *   The invalid phases, keyed by plugin ID.
    */
   public function getInvalidPhases(): array {
     $invalid = [];
     foreach ($this->getDefinitions() as $id => $definition) {
       $instance = $this->hasOwnPhase($definition) ? $this->createInstance($id) : NULL;
-      $is_step = $instance instanceof DeployStepInterface;
-      $phase = $is_step ? $instance->getPhase() : ($definition['phase'] ?? DeployStepInterface::PHASE_POST);
+      $phase = $instance instanceof DeployStepInterface ? $instance->getPhase() : ($definition['phase'] ?? DeployStepInterface::PHASE_POST);
 
       if (in_array($phase, self::PHASES, TRUE)) {
         continue;
       }
 
-      $invalid[$id] = [
-        'label' => $is_step ? $instance->label() : (string) ($definition['label'] ?? $id),
-        // An alter hook can set a phase of any type.
-        'phase' => is_scalar($phase) ? (string) $phase : get_debug_type($phase),
-      ];
+      // An alter hook can set a phase of any type.
+      $invalid[$id] = is_scalar($phase) ? (string) $phase : get_debug_type($phase);
     }
 
     return $invalid;

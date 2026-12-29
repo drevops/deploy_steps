@@ -58,7 +58,7 @@ class DeployStepInvalidPhaseTest extends KernelTestBase {
 
     $actual = $this->runPhases([DeployStepInterface::PHASE_PRE, DeployStepInterface::PHASE_POST]);
 
-    $warnings = [$expected, 'warning: Deploy step "Own label" does not run, because its phase "during" is invalid. Valid phases: pre, post.'];
+    $warnings = [$expected, 'warning: Deploy step "phase_invalid" does not run, because its phase "during" is invalid. Valid phases: pre, post.'];
     $this->assertSame([...$warnings, ...self::RUNNING[DeployStepInterface::PHASE_PRE], ...self::RUNNING[DeployStepInterface::PHASE_POST]], $actual);
     $this->assertNotContains('plain_first', $this->container->get('state')->get('deploy_steps_order_test.created'));
   }
@@ -73,22 +73,22 @@ class DeployStepInvalidPhaseTest extends KernelTestBase {
     return [
       'unknown phase' => [
         ['phase' => 'before'],
-        'warning: Deploy step "Plain first" does not run, because its phase "before" is invalid. Valid phases: pre, post.',
+        'warning: Deploy step "plain_first" does not run, because its phase "before" is invalid. Valid phases: pre, post.',
       ],
       'valid phase in another letter case' => [
         ['phase' => 'PRE'],
-        'warning: Deploy step "Plain first" does not run, because its phase "PRE" is invalid. Valid phases: pre, post.',
+        'warning: Deploy step "plain_first" does not run, because its phase "PRE" is invalid. Valid phases: pre, post.',
       ],
       'empty phase' => [
         ['phase' => ''],
-        'warning: Deploy step "Plain first" does not run, because its phase "" is invalid. Valid phases: pre, post.',
+        'warning: Deploy step "plain_first" does not run, because its phase "" is invalid. Valid phases: pre, post.',
       ],
       'phase that is not a string' => [
         ['phase' => ['pre']],
-        'warning: Deploy step "Plain first" does not run, because its phase "array" is invalid. Valid phases: pre, post.',
+        'warning: Deploy step "plain_first" does not run, because its phase "array" is invalid. Valid phases: pre, post.',
       ],
-      'step without a label' => [
-        ['phase' => 'before', 'label' => NULL],
+      'label that cannot be cast to a string' => [
+        ['phase' => 'before', 'label' => new \stdClass()],
         'warning: Deploy step "plain_first" does not run, because its phase "before" is invalid. Valid phases: pre, post.',
       ],
     ];
