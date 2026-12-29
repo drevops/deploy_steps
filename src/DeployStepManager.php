@@ -40,6 +40,10 @@ class DeployStepManager extends DefaultPluginManager {
   /**
    * Returns deploy step instances for a phase, ordered by ascending weight.
    *
+   * The phase and weight come from DeployStepInterface::getPhase() and
+   * ::getWeight(), so each call creates every step, whatever its phase. Steps
+   * of equal weight keep the order of their definitions.
+   *
    * @param string $phase
    *   The phase to filter by: DeployStepInterface::PHASE_PRE or ::PHASE_POST.
    *
@@ -47,16 +51,16 @@ class DeployStepManager extends DefaultPluginManager {
    *   Deploy step plugin instances for the phase, keyed by plugin ID.
    */
   public function getSortedSteps(string $phase): array {
-    $definitions = array_filter($this->getDefinitions(), static fn(array $definition): bool => ($definition['phase'] ?? DeployStepInterface::PHASE_POST) === $phase);
-    uasort($definitions, fn(array $a, array $b): int => ($a['weight'] ?? 0) <=> ($b['weight'] ?? 0));
-
     $steps = [];
-    foreach (array_keys($definitions) as $id) {
+    foreach (array_keys($this->getDefinitions()) as $id) {
       $instance = $this->createInstance($id);
-      if ($instance instanceof DeployStepInterface) {
+
+      if ($instance instanceof DeployStepInterface && $instance->getPhase() === $phase) {
         $steps[$id] = $instance;
       }
     }
+
+    uasort($steps, static fn(DeployStepInterface $a, DeployStepInterface $b): int => $a->getWeight() <=> $b->getWeight());
 
     return $steps;
   }

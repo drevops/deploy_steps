@@ -109,7 +109,7 @@ final class RebuildSearchIndex extends DeployStepBase {
 - **`run()`** is the step. It must be idempotent. Throw an exception to stop the deploy.
 - Every step gets the common services injected: `$this->moduleHandler`, `$this->state`, `$this->entityTypeManager` and `$this->configFactory`. For any other service, override `create()`, call `parent::create()` and assign the service to a property.
 
-A module can declare any number of steps. Each step is its own plugin with its own ID. To change the weight or phase of a step from another module, implement `hook_deploy_step_info_alter()`. It receives the plugin definitions, keyed by plugin ID.
+A module can declare any number of steps. Each step is its own plugin with its own ID. To change the weight or phase of a step from another module, implement `hook_deploy_step_info_alter()`. It receives the plugin definitions, keyed by plugin ID. When a step overrides `getWeight()` or `getPhase()`, the value that the method returns applies instead.
 
 #### Long-running and memory-bound work
 
