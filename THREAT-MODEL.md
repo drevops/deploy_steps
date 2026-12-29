@@ -72,7 +72,7 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
 - invariants:
   - I6 Discovery reads only the `Plugin/DeployStep` namespace of the container's module namespaces, which list the enabled modules. Enforced: `src/DeployStepManager.php` `__construct()`.
   - I7 Only an instance of `DeployStepInterface` runs. Enforced: `src/DeployStepManager.php` `getSortedSteps()`.
-  - I8 A step that extends `DeployStepBase`, has no phase in its definition and doesn't override `getPhase()` runs in the post phase, so it runs only after the deploy hooks succeed. Enforced: `src/DeployStepBase.php` `getPhase()`.
+  - I8 A step that extends `DeployStepBase`, has no phase in its definition and doesn't override `getPhase()` runs in the post phase, so it runs only after the deploy hooks succeed. Enforced: `src/DeployStepManager.php` `getSortedSteps()`, `hasOwnPhase()`.
 - sinks: `DeployStepManager::createInstance()`; the `deploy_step_plugins` cache
 
 ### S3 Step helper API
