@@ -20,6 +20,11 @@ use Drupal\deploy_steps\Attribute\DeployStep;
 class DeployStepManager extends DefaultPluginManager {
 
   /**
+   * The valid phases, in run order.
+   */
+  public const array PHASES = [DeployStepInterface::PHASE_PRE, DeployStepInterface::PHASE_POST];
+
+  /**
    * Constructs a DeployStepManager object.
    *
    * @param \Traversable<string, string> $namespaces
@@ -74,6 +79,36 @@ class DeployStepManager extends DefaultPluginManager {
     uasort($steps, static fn(DeployStepInterface $a, DeployStepInterface $b): int => $a->getWeight() <=> $b->getWeight());
 
     return $steps;
+  }
+
+  /**
+   * Returns the label and phase of each step whose phase is not a valid one.
+   *
+   * A step that inherits ::getPhase() from DeployStepBase is not created: its
+   * label and phase come from its definition.
+   *
+   * @return array<string, array{label: string, phase: string}>
+   *   The label and the invalid phase of each step, keyed by plugin ID.
+   */
+  public function getInvalidPhases(): array {
+    $invalid = [];
+    foreach ($this->getDefinitions() as $id => $definition) {
+      $instance = $this->hasOwnPhase($definition) ? $this->createInstance($id) : NULL;
+      $is_step = $instance instanceof DeployStepInterface;
+      $phase = $is_step ? $instance->getPhase() : ($definition['phase'] ?? DeployStepInterface::PHASE_POST);
+
+      if (in_array($phase, self::PHASES, TRUE)) {
+        continue;
+      }
+
+      $invalid[$id] = [
+        'label' => $is_step ? $instance->label() : (string) ($definition['label'] ?? $id),
+        // An alter hook can set a phase of any type.
+        'phase' => is_scalar($phase) ? (string) $phase : get_debug_type($phase),
+      ];
+    }
+
+    return $invalid;
   }
 
   /**

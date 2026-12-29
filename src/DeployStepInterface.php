@@ -63,7 +63,7 @@ interface DeployStepInterface extends PluginInspectionInterface {
    *
    * @return string
    *   One of self::PHASE_PRE (before the deploy hook body) or self::PHASE_POST
-   *   (after it).
+   *   (after it). A step with any other phase does not run.
    */
   public function getPhase(): string;
 

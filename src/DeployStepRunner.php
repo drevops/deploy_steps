@@ -27,12 +27,14 @@ class DeployStepRunner {
   /**
    * Runs the deploy steps for one phase, or for all phases.
    *
+   * The pre phase also logs a warning for each step with an invalid phase.
+   *
    * @param string|null $phase
    *   A single phase (DeployStepInterface::PHASE_PRE or ::PHASE_POST), or NULL
    *   to run every phase in order (pre, then post).
    */
   public function run(?string $phase = NULL): void {
-    $phases = $phase !== NULL ? [$phase] : [DeployStepInterface::PHASE_PRE, DeployStepInterface::PHASE_POST];
+    $phases = $phase !== NULL ? [$phase] : DeployStepManager::PHASES;
 
     foreach ($phases as $current_phase) {
       $this->runPhase($current_phase);
@@ -46,6 +48,12 @@ class DeployStepRunner {
    *   The phase to run.
    */
   protected function runPhase(string $phase): void {
+    // Each deploy runs the pre phase, but a failed deploy hook skips the post
+    // phase.
+    if ($phase === DeployStepInterface::PHASE_PRE) {
+      $this->warnInvalidPhases();
+    }
+
     foreach ($this->manager->getSortedSteps($phase) as $step) {
       $skip_reason = $step->skip();
 
@@ -60,6 +68,19 @@ class DeployStepRunner {
 
       $this->logger->notice('Running deploy step "@label".', ['@label' => $step->label()]);
       $step->run();
+    }
+  }
+
+  /**
+   * Logs a warning for each step that has an invalid phase.
+   */
+  protected function warnInvalidPhases(): void {
+    foreach ($this->manager->getInvalidPhases() as $step) {
+      $this->logger->warning('Deploy step "@label" does not run, because its phase "@phase" is invalid. Valid phases: @valid_phases.', [
+        '@label' => $step['label'],
+        '@phase' => $step['phase'],
+        '@valid_phases' => implode(', ', DeployStepManager::PHASES),
+      ]);
     }
   }
 

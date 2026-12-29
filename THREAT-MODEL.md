@@ -61,7 +61,7 @@ GitHub hosts the source. `.github/workflows/deploy.yml` pushes tested branches a
   - I2 Each phase runs at most once per `deploy:hook`, because the listener ignores an `AnnotatedCommand`, which the command hooks already cover. `drush` dispatches Console events only through its own dispatcher and `dr` only through Drupal's, so the listener and the subscriber never both run. Enforced: `src/ConsoleDeployHookTrait.php` `isConsoleDeployHook()`; the `event_subscriber` tag in `deploy_steps.services.yml`.
   - I3 The phases run only around a command named exactly `deploy:hook`. Enforced: the `target: 'deploy:hook'` hook attributes in `src/Drush/Commands/DeployStepCommands.php`; `src/ConsoleDeployHookTrait.php` `isConsoleDeployHook()`.
   - I4 The runner catches no exception from `skip()` or `run()`, so a failing step stops the deploy and no later step of the phase runs. Enforced: `src/DeployStepRunner.php` `runPhase()`; `tests/src/Unit/DeployStepRunnerTest.php` `testStepFailureAborts()`.
-  - I5 Step labels and skip reasons enter the log as placeholder values, never as the message. Enforced: `src/DeployStepRunner.php` `runPhase()`.
+  - I5 Step labels, skip reasons and invalid phases enter the log as placeholder values, never as the message. Enforced: `src/DeployStepRunner.php` `runPhase()`, `warnInvalidPhases()`.
 - sinks: `DeployStepInterface::run()` of every discovered step; the `deploy_steps` logger channel
 
 ### S2 Step discovery
